@@ -22,10 +22,10 @@ export function classSlotId(date: DateKey, time: TimeOfDay): string {
 }
 
 export function classAvailability(sessions: readonly ClassSlot[], today: DateKey, spaces: ClassSpaces | null = null): AvailabilityWindow {
-  const from = addDays(today, 1);
+  const from = today;
   const to = addDays(today, CLASS_WINDOW_DAYS);
   const days: DayAvailability[] = [];
-  for (let i = 1; i <= CLASS_WINDOW_DAYS; i++) {
+  for (let i = 0; i <= CLASS_WINDOW_DAYS; i++) {
     const date = addDays(today, i);
     const day = WEEKDAYS[weekdayIndex(date)];
     const todays = sessions.filter((s) => s.day === day).sort((a, b) => a.start.localeCompare(b.start));
