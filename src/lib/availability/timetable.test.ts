@@ -13,11 +13,13 @@ describe("classAvailability", () => {
   const today = "2026-10-16";
   const window = classAvailability(sessions, today);
 
-  it("lists every class in the next four weeks, from tomorrow, all open to request", () => {
+  it("lists every class in the next four weeks, from today, all open to request", () => {
     expect(window.source).toBe("live");
-    expect(window.from).toBe("2026-10-17");
+    expect(window.from).toBe("2026-10-16");
     expect(window.days[0]).toEqual({ date: "2026-10-17", slots: [{ id: "class-2026-10-17-10:15", time: "10:15", available: true }] });
+    expect(window.days.some((d) => d.date === "2026-10-16")).toBe(false); // Friday: no class
     expect(window.days).toHaveLength(12); // 3 a week for 4 weeks
+    expect(classAvailability(sessions, "2026-10-14").days[0].date).toBe("2026-10-14"); // Wednesday today is bookable
     expect(window.days.every((d) => [0, 2, 5].includes(weekdayIndex(d.date)))).toBe(true);
     expect(window.days.at(-1)!.date <= window.to).toBe(true);
   });

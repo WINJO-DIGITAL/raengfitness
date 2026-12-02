@@ -36,10 +36,10 @@ export function classForSlot<T extends ClassSlot>(classes: readonly T[], slotId:
  * `cancelled`: classes Alex cancelled; they aren't offered at all.
  */
 export function classAvailability(sessions: readonly ClassSlot[], today: DateKey, full: ReadonlySet<string> = new Set(), cancelled: ReadonlySet<string> = new Set()): AvailabilityWindow {
-  const from = addDays(today, 1);
+  const from = today;
   const to = addDays(today, CLASS_WINDOW_DAYS);
   const days: DayAvailability[] = [];
-  for (let i = 1; i <= CLASS_WINDOW_DAYS; i++) {
+  for (let i = 0; i <= CLASS_WINDOW_DAYS; i++) {
     const date = addDays(today, i);
     const day = WEEKDAYS[weekdayIndex(date)];
     const todays = sessions.filter((s) => s.day === day && !(s.id && cancelled.has(`${s.id}|${date}`))).sort((a, b) => a.start.localeCompare(b.start));

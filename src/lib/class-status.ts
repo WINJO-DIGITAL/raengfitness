@@ -35,9 +35,10 @@ export interface ClassStatus {
 
 /**
  * Which weekly classes are fully booked on their next date, and the next
- * class that still has a place. Same window and day rules as the booking
- * calendar (classAvailability): from tomorrow, four weeks ahead, classes the
- * coach cancelled left out. `full` and `cancelled` are "slot|date" keys
+ * class that still has a place. Same day rules as the booking calendar
+ * (classAvailability), four weeks ahead, classes the coach cancelled left out;
+ * it still starts tomorrow, since a class running today may already have
+ * started and shouldn't be pointed to as "next". `full` and `cancelled` are "slot|date" keys
  * (lib/class-capacity.ts).
  */
 export function classStatuses(
