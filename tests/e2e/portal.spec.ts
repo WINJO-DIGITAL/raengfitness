@@ -34,6 +34,11 @@ function unique(label: string) {
 
 const today = londonToday();
 /** The next date (after today) on a weekday, 0 = Monday. */
+/** The nth real sat-morning class from tomorrow on (Alex's calendar moves or cancels some December Saturdays, so counting weeks can land on a day with no class). */
+function satClass(after: number): string {
+  return classOccurrences(addDays(today, 1), addDays(today, 60)).filter((o) => o.slot.id === "sat-morning")[after].date;
+}
+
 function next(dayIndex: number, weeksAhead = 0): string {
   let d = addDays(today, 1);
   while (weekday(d) !== dayIndex) d = addDays(d, 1);
@@ -106,8 +111,8 @@ test.describe("access", () => {
 
 test("confirming a class request creates the client, books the place, and payments settle it", async ({ page, request }) => {
   const person = unique("Cara Class");
-  const date = next(5, 1);
-  const id = await seedRequest(request, person, { summary: `Saturday ${date}, 10:15 am`, details: { classDate: date, classSlot: "sat-morning" } });
+  const date = satClass(1);
+  const id = await seedRequest(request, person, { summary: `Saturday ${date}, 8:30 am`, details: { classDate: date, classSlot: "sat-morning" } });
   await signIn(page);
 
   // The dashboard lists it as needing attention, linking to it.
@@ -822,7 +827,7 @@ test.describe("on a phone", () => {
   test("portal pages fit the screen and pass accessibility checks", async ({ page, request }) => {
     const person = unique("Phone Check");
     const clientId = await seedClient(request, person);
-    const requestId = await seedRequest(request, unique("Phone Request"), { details: { classDate: next(5, 1), classSlot: "sat-morning" } });
+    const requestId = await seedRequest(request, unique("Phone Request"), { details: { classDate: satClass(1), classSlot: "sat-morning" } });
     await signIn(page);
     for (const path of ["/coach", "/coach/requests", `/coach/requests/${requestId}`, "/coach/clients", `/coach/clients/${clientId}`, `/coach/classes/${next(5)}/sat-morning`, "/coach/sessions", "/coach/online", "/coach/memberships", "/coach/memberships/new", "/coach/finances", "/coach/finances/payments/new", "/coach/schedule", "/coach/members", "/coach/inbox"]) {
       await page.goto(path);
