@@ -1,7 +1,8 @@
 import { membershipPlans, BILLING_WEEKS } from "@/content/memberships";
 import { bookingMode } from "./booking";
 import { bookingDeliveryConfig } from "./booking-request";
-import type { PublishedClass } from "./class-sessions";
+import { classWithIdOn } from "./class-dates";
+import { publishedClassChanges, type PublishedClass } from "./class-sessions";
 import { coachDb, inList, insert, rpc, select, update, type Db, type DbError } from "./coach/db";
 import { addDays, formatDate, londonToUtc, type DateKey } from "./coach/time";
 import type { Env } from "./env";
@@ -227,7 +228,7 @@ export async function notifyNewMembers(db: Db, classes: PublishedClass[], env: E
       how.ok && how.data.status === "active" && how.data.method === "card"
         ? `Your membership renews automatically every ${BILLING_WEEKS} weeks until you cancel: ${formatPenceShort(s.price_pence)} is charged to your ${how.data.label || "card"} on each renewal date. We'll email you 5 days before each payment. To stop it, cancel from your account at any time.${directDebitEnabled(env) ? `\n\nPrefer a Direct Debit? Set it up here and renewals are collected from your bank instead: ${memberLinkOrigin(env)}${JOIN_DONE_PATH}?signup=${s.id}` : ""}`
         : `Your membership renews every ${BILLING_WEEKS} weeks; you'll get a payment link by email each time.`;
-    const slot = classes.find((c) => c.id === s.class_slot);
+    const slot = s.class_date && s.class_slot ? classWithIdOn(s.class_date, s.class_slot, classes, publishedClassChanges()) : undefined;
     const firstClass = s.class_date && slot ? describeFirstClass({ session: slot.label, classDate: s.class_date }) : null;
     const toAlex = await sendEmail(
       email,

@@ -3,7 +3,7 @@ import Link from "next/link";
 import { connection } from "next/server";
 import { site } from "@/content/site";
 import { isClassDate } from "@/lib/availability/timetable";
-import { publishedClasses } from "@/lib/class-sessions";
+import { publishedClassChanges, publishedClassWithIdOn } from "@/lib/class-sessions";
 import { CLASS_BOOK_PATH } from "@/lib/class-checkout";
 import { londonToday } from "@/lib/coach/time";
 import { isToken } from "@/lib/member-auth";
@@ -77,9 +77,9 @@ export default async function WaitlistPage({ searchParams }: { searchParams: Pro
     );
   }
 
-  const slot = publishedClasses().find((c) => c.id === one("class"));
   const date = one("date");
-  if (!slot || !isClassDate(date, slot, londonToday())) {
+  const slot = publishedClassWithIdOn(date, one("class"));
+  if (!slot || !isClassDate(date, slot, londonToday(), publishedClassChanges())) {
     return (
       <Section labelledBy="waitlist-heading">
         <div className="max-w-xl">

@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { toDateKey } from "@/lib/availability/dates";
+import type { ScheduleChange } from "@/content/types";
 import {
   classStatuses,
   type ClassStatus,
@@ -33,15 +34,15 @@ function loadFull(): Promise<FullBody | null> {
   return body;
 }
 
-export function useClassStatus(classes: readonly StatusClass[]): Map<string, ClassStatus> | null {
+export function useClassStatus(classes: readonly StatusClass[], changes: readonly ScheduleChange[] = []): Map<string, ClassStatus> | null {
   const [status, setStatus] = useState<Map<string, ClassStatus> | null>(null);
-  const key = classes.map((c) => `${c.id}${c.day}${c.start}`).join();
+  const key = classes.map((c) => `${c.id}${c.day}${c.start}`).join() + JSON.stringify(changes);
   useEffect(() => {
     let live = true;
     loadFull().then((body) => {
       if (!live || !body || body.known !== true) return;
       const keys = (list: unknown) => new Set(Array.isArray(list) ? list.filter((k): k is string => typeof k === "string") : []);
-      setStatus(classStatuses(classes, toDateKey(new Date()), keys(body.full), keys(body.cancelled)));
+      setStatus(classStatuses(classes, toDateKey(new Date()), keys(body.full), keys(body.cancelled), changes));
     });
     return () => {
       live = false;

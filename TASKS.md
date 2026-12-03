@@ -17,6 +17,7 @@ Live on raengfitness.co.uk: Stripe card payments, saved-card renewals, Direct De
 ## First class free (2026-11-05)
 
 ### Done
+- [x] December 2026 class calendar (2026-12-03): dated classes replace the weekly timetable for the month (Sat 8:30; Sat 12th moved to Tue 8th 7 pm; Sat 19th moved to Sun 20th 10 am; last class Wed 30th). Used by booking, membership, waitlist, account booking and the coach portal, plus a list on `/classes`
 - [x] Offer content (`content/offers.ts`), database rule and booking (`20261123000000_akb_first_class_free.sql`), booking form, timetable and Pay as you go wording, emails, booked page, cancel pages (link and account), unit tests on the real migrations, e2e
 
 - [x] Applied to the live database and deployed (2026-11-05)
@@ -28,7 +29,11 @@ Live on raengfitness.co.uk: Stripe card payments, saved-card renewals, Direct De
 ### Done
 - [x] Only a paid membership blocks the offer (`20261125000000_akb_free_class_paid_membership.sql`); returning customers see "You've trained with RAENG before, so this class is £12." before Stripe opens; unit tests for brand-new, unpaid membership, paid membership, past class and free class already used; e2e
 
+- [x] December 2026 class calendar (2026-12-03): dated classes replace the weekly timetable for the month (Sat 8:30; Sat 12th moved to Tue 8th 7 pm; Sat 19th moved to Sun 20th 10 am; last class Wed 30th). Used by booking, membership, waitlist, account booking and the coach portal, plus a list on `/classes`
 ### To do
+- [ ] **P1** Alex to confirm January classes (the calendar ends at "last class Wed 30th"). Then remove the December entry from `timetable.changes`
+- [ ] **P2** Check December class dates already created in the coach portal: they keep the start time they were created with
+- [ ] **P2** Home page weekly list shows the usual timetable (Sat 8:30) in December; only the "full" status uses the December calendar
 - [x] Applied `20261125000000_akb_free_class_paid_membership.sql` to the live database, then deployed (2026-11-05, owner's approval)
 
 ## Cancelling with 24 hours' notice gives everything back (2026-11-05)

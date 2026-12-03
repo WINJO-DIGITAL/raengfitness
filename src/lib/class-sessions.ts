@@ -1,8 +1,11 @@
 import { timetable } from "@/content/classes";
+import type { ScheduleChange } from "@/content/types";
+import type { DateKey } from "./availability/dates";
 import type { ClassSlot } from "./availability/timetable";
+import { classWithIdOn, findClassOn } from "./class-dates";
 import type { Env } from "./env";
 import { isPublishable } from "./publish";
-import { formatTime, sortSessions } from "./schedule";
+import { classLabel, sortSessions } from "./schedule";
 
 export interface PublishedClass extends ClassSlot {
   /** The timetable id, e.g. "sat-morning" (links a request to its class in the coach portal). */
@@ -21,7 +24,7 @@ export function publishedClasses(env: Env = process.env): PublishedClass[] {
   if (!isPublishable(timetable.status, env)) return [];
   return sortSessions(timetable.sessions).map((s) => ({
     id: s.id,
-    label: `${s.day} ${formatTime(s.start)}`,
+    label: classLabel(s),
     day: s.day,
     start: s.start,
     durationMinutes: s.durationMinutes,
@@ -29,6 +32,21 @@ export function publishedClasses(env: Env = process.env): PublishedClass[] {
     ...(s.tagline ? { tagline: s.tagline } : {}),
     ...(s.description ? { description: s.description } : {}),
   }));
+}
+
+/** Dated calendars that replace the weekly classes for a period (e.g. December 2026). Empty until the timetable is publishable. */
+export function publishedClassChanges(env: Env = process.env): ScheduleChange[] {
+  return isPublishable(timetable.status, env) ? (timetable.changes ?? []) : [];
+}
+
+/** The published class a booking label such as "Tuesday 7:00 pm" names on `date` (its start is that date's own), or undefined if none runs then. */
+export function publishedClassOn(date: DateKey, label: string, env: Env = process.env): PublishedClass | undefined {
+  return findClassOn(date, label, publishedClasses(env), publishedClassChanges(env));
+}
+
+/** The published class with this id as it runs on `date`, or undefined if it doesn't run then. */
+export function publishedClassWithIdOn(date: DateKey, id: string, env: Env = process.env): PublishedClass | undefined {
+  return classWithIdOn(date, id, publishedClasses(env), publishedClassChanges(env));
 }
 
 /** Confirmed weekly class times as choices, e.g. "Monday 6:30 pm". */

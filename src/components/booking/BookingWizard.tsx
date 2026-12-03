@@ -18,11 +18,13 @@ import {
 import { availabilityWording } from "@/content/coaching";
 import { describePreferences, initialFormState, type BookingField, type FieldErrors, type FormState } from "@/lib/booking-request";
 import { emailError, messageError, nameError, phoneError } from "@/lib/form-validation";
-import { formatLongDate, formatShortDate, fromDateKey, toDateKey, weekdayIndex, type DateKey } from "@/lib/availability/dates";
+import { formatLongDate, formatShortDate, fromDateKey, toDateKey, type DateKey } from "@/lib/availability/dates";
 import { classAvailability, classForSlot } from "@/lib/availability/timetable";
+import { classesOnDate } from "@/lib/class-dates";
 import type { AvailabilityWindow } from "@/lib/availability/types";
 import type { PublishedClass } from "@/lib/class-sessions";
-import { addMinutes, formatTime } from "@/lib/schedule";
+import { addMinutes, classLabel, formatTime } from "@/lib/schedule";
+import type { ScheduleChange } from "@/content/types";
 import { membershipPlans } from "@/content/memberships";
 import { classWaiver } from "@/content/policy";
 import { formatPenceShort } from "@/lib/membership";
@@ -68,6 +70,8 @@ interface BookingWizardProps {
   initialService?: BookableService;
   /** Confirmed weekly classes (request mode); empty → preferred days/times. */
   classes: PublishedClass[];
+  /** Dated calendars that replace the weekly classes for a period (e.g. December 2026). */
+  classChanges?: ScheduleChange[];
   /** Shown once a class date is chosen, like Alex's own class listing. */
   classInfo: ClassInfo;
   /**
@@ -92,8 +96,6 @@ export interface ClassInfo {
 /** Each step's #hash in the address bar, so browser Back moves between steps. */
 const STEP_IDS = ["service", "when", "details"] as const;
 
-const WEEKDAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-
 type Details = { experience: string; name: string; email: string; phone: string; message: string };
 
 // The date is read on the client only, so prerendered HTML never holds a stale "today".
@@ -106,7 +108,7 @@ const getCredit = () => {
   return token && /^[A-Za-z0-9_-]{43}$/.test(token) ? token : null;
 };
 
-export function BookingWizard({ mode, initialService, classes, classInfo, pay = null, optionPrices = {} }: BookingWizardProps) {
+export function BookingWizard({ mode, initialService, classes, classChanges = [], classInfo, pay = null, optionPrices = {} }: BookingWizardProps) {
   const demo = mode === "demo";
   const chosenPlan = useChosenPlan();
   const [full, setFull] = useState<{ full: string[]; cancelled: string[] }>({ full: [], cancelled: [] });
@@ -198,7 +200,7 @@ export function BookingWizard({ mode, initialService, classes, classInfo, pay = 
       ? loaded.window
       : null
     : usesSessions && today
-      ? classAvailability(classes, today, fullSet, cancelledSet)
+      ? classAvailability(classes, today, fullSet, cancelledSet, classChanges)
       : null;
   // A class chosen on the home page's day tiles (?class=<timetable id>, owner 2026-10-28):
   // its next bookable date and time arrive already chosen, until the visitor picks another.
@@ -210,9 +212,11 @@ export function BookingWizard({ mode, initialService, classes, classInfo, pay = 
     const cls = classes.find((c) => c.id === classParam);
     if (!cls) return null;
     for (const d of avail.days) {
-      if (WEEKDAY_NAMES[weekdayIndex(d.date)] !== cls.day) continue;
       if (dateParam && d.date !== dateParam && avail.days.some((x) => x.date === dateParam)) continue;
-      const slot = d.slots.find((s) => s.time === cls.start && s.available);
+      // The class as it runs on that date (a moved class has its own time).
+      const dated = classesOnDate(d.date, classes, classChanges).find((c) => c.id === cls.id);
+      if (!dated) continue;
+      const slot = d.slots.find((s) => s.time === dated.start && s.available);
       if (slot) return { date: d.date, slotId: slot.id };
     }
     return null;
@@ -220,10 +224,9 @@ export function BookingWizard({ mode, initialService, classes, classInfo, pay = 
   const date = picked ? pickedDate : (fromLink?.date ?? pickedDate);
   const slotId = picked ? pickedSlot : (fromLink?.slotId ?? pickedSlot);
   const chosenSlot = avail?.days.find((d) => d.date === date)?.slots.find((s) => s.id === slotId && s.available) ?? null;
-  const chosenClass =
-    usesSessions && date && chosenSlot
-      ? (classes.find((c) => c.start === chosenSlot.time && c.day === WEEKDAY_NAMES[weekdayIndex(date)]) ?? null)
-      : null;
+  // The class as it runs on that date: a moved class has its own day, time and label.
+  const datedClass = usesSessions && date && chosenSlot ? classesOnDate(date, classes, classChanges).find((c) => c.start === chosenSlot.time) : undefined;
+  const chosenClass = datedClass ? { ...datedClass, label: classLabel(datedClass) } : null;
 
   const done = demo ? demoDone : serverState.status === "success";
 
@@ -489,13 +492,13 @@ export function BookingWizard({ mode, initialService, classes, classInfo, pay = 
                         waitlistHref={
                           !demo && service === "group-class"
                             ? (slot, day) => {
-                                const cls = classForSlot(classes, slot, day);
+                                const cls = classForSlot(classes, slot, day, classChanges);
                                 return cls?.id ? `/book/waitlist?class=${encodeURIComponent(cls.id)}&date=${day}` : "/book/group-class";
                               }
                             : undefined
                         }
                         placesLeft={demoPay ? samplePlaces : service === "group-class" && places.size !== null ? (slot, day) => {
-                              const id = classForSlot(classes, slot, day)?.id ?? "";
+                              const id = classForSlot(classes, slot, day, classChanges)?.id ?? "";
                               const size = places.sizes[id] ?? places.size ?? 0;
                               return { left: places.left[`${id}|${day}`] ?? size, size };
                             }

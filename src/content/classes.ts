@@ -1,4 +1,28 @@
-import type { Timetable } from "./types";
+import type { ClassDate, Timetable } from "./types";
+
+/**
+ * December 2026 runs to Alex's own class calendar (supplied 2026-12-03). It
+ * replaces the weekly timetable for the month: Saturday classes start at 8:30
+ * am (December only), Sat 12th moves to Tue 8th at 7:00 pm, Sat 19th moves to
+ * Sun 20th at 10:00 am, and the last class is Wed 30th. A moved class keeps its
+ * weekly class's id ("sat-morning"). January returns to the weekly timetable
+ * (Alex to confirm).
+ */
+const december2026: ClassDate[] = [
+  { date: "2026-12-02", slotId: "wed-evening", start: "18:30" },
+  { date: "2026-12-05", slotId: "sat-morning", start: "08:30" },
+  { date: "2026-12-07", slotId: "mon-evening", start: "18:30" },
+  { date: "2026-12-08", slotId: "sat-morning", start: "19:00", note: "Moved from Saturday 12 December" },
+  { date: "2026-12-09", slotId: "wed-evening", start: "18:30" },
+  { date: "2026-12-14", slotId: "mon-evening", start: "18:30" },
+  { date: "2026-12-16", slotId: "wed-evening", start: "18:30" },
+  { date: "2026-12-20", slotId: "sat-morning", start: "10:00", note: "Moved from Saturday 19 December" },
+  { date: "2026-12-21", slotId: "mon-evening", start: "18:30" },
+  { date: "2026-12-23", slotId: "wed-evening", start: "18:30" },
+  { date: "2026-12-26", slotId: "sat-morning", start: "08:30" },
+  { date: "2026-12-28", slotId: "mon-evening", start: "18:30" },
+  { date: "2026-12-30", slotId: "wed-evening", start: "18:30", note: "Last class of the month" },
+];
 
 /**
  * Group class timetable as supplied by the client.
@@ -14,6 +38,16 @@ export const timetable: Timetable = {
     { id: "mon-evening", day: "Monday", start: "18:30", durationMinutes: 60, name: "Single KB", tagline: "Full-body strength & conditioning.", description: "Build strength, develop technique and improve fitness using a single kettlebell. Focus on fundamental movements, strength development and conditioning." },
     { id: "wed-evening", day: "Wednesday", start: "18:30", durationMinutes: 60, name: "Double KB", tagline: "Strength, power & technique.", description: "Take your training further with two kettlebells. Develop strength, coordination and control through movements such as squats, cleans, presses and carries." },
     { id: "sat-morning", day: "Saturday", start: "08:30", durationMinutes: 60, name: "KB Mix", tagline: "Strength, movement & conditioning.", description: "A varied full-body session combining single and double kettlebell exercises. Build strength, improve movement and develop overall fitness through a mix of training styles." },
+  ],
+  changes: [
+    {
+      id: "december-2026",
+      label: "December 2026",
+      from: "2026-12-01",
+      to: "2026-12-31",
+      note: "Saturday classes start at 8:30 am in December only.",
+      classes: december2026,
+    },
   ],
 };
 

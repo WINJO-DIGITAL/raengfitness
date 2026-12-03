@@ -5,6 +5,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { buttonClasses } from "@/components/ui/ButtonLink";
 import { cn } from "@/lib/cn";
+import type { ScheduleChange } from "@/content/types";
 import { useClassStatus, useUsualClassSize } from "@/components/classes/useClassStatus";
 
 export interface WeekClass {
@@ -62,6 +63,7 @@ const pill = "rounded-full border border-current px-2 py-0.5 text-[0.6875rem] le
  */
 export function ClassWeek({
   classes,
+  changes,
   facts,
   bookHref,
   bookLabel,
@@ -71,6 +73,8 @@ export function ClassWeek({
   showBook = true,
 }: {
   classes: WeekClass[];
+  /** Dated calendars that replace the weekly classes for a period: used for which dates are full. */
+  changes?: ScheduleChange[];
   facts: string[];
   bookHref: string;
   bookLabel: string;
@@ -83,7 +87,7 @@ export function ClassWeek({
 }) {
   const tick = useSyncExternalStore(subscribe, getTick, getServerTick);
   const size = useUsualClassSize();
-  const status = useClassStatus(classes.map((c) => ({ id: c.id, day: c.day, start: c.startTime })));
+  const status = useClassStatus(classes.map((c) => ({ id: c.id, day: c.day, start: c.startTime })), changes);
   const now = tick === null ? null : ukNow();
   const deltas = now
     ? classes.map((c) => {

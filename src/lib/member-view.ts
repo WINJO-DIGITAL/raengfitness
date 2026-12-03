@@ -1,4 +1,6 @@
 import { addDays, formatLongDate, weekdayIndex, type DateKey } from "@/lib/availability/dates";
+import type { ScheduleChange } from "@/content/types";
+import { classesOnDate } from "@/lib/class-dates";
 import type { PublishedClass } from "@/lib/class-sessions";
 import { fullKey, type FullClasses } from "@/lib/class-capacity";
 import { daysBetween, formatClock, formatDayMonth, londonToUtc, startOfWeek, toLondon } from "@/lib/coach/time";
@@ -141,7 +143,7 @@ function weekRange(dates: DateKey[]): string {
  */
 export function bookingWeeks(
   o: MemberOverview,
-  args: { today: DateKey; now: Date; classes: PublishedClass[]; windowDays: number; full: FullClasses; paymentDue: boolean; waitlist?: readonly WaitlistEntry[]; pause?: { from: string; until: string } | null },
+  args: { today: DateKey; now: Date; classes: PublishedClass[]; changes?: readonly ScheduleChange[]; windowDays: number; full: FullClasses; paymentDue: boolean; waitlist?: readonly WaitlistEntry[]; pause?: { from: string; until: string } | null },
 ): Week[] {
   const { today, now, classes, windowDays, full, paymentDue } = args;
   const onWaitlist = new Map((args.waitlist ?? []).map((w) => [fullKey(w.slot, w.class_date), w]));
@@ -156,8 +158,7 @@ export function bookingWeeks(
     for (let d = 0; d < 7; d++) {
       const date = addDays(monday, d);
       if (date > last) break;
-      for (const c of classes) {
-        if (WEEKDAYS[weekdayIndex(date)] !== c.day) continue;
+      for (const c of classesOnDate(date, classes, args.changes ?? [])) {
         const startsAt = londonToUtc(date, c.start);
         const place = places.get(`${c.id}|${date}`) ?? null;
         const key = fullKey(c.id, date);
