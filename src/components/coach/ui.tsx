@@ -6,10 +6,10 @@ import { cn } from "@/lib/cn";
 
 export function PageHeader({ title, eyebrow, children, id = "page-heading" }: { title: ReactNode; eyebrow?: ReactNode; children?: ReactNode; id?: string }) {
   return (
-    <div className="flex flex-col gap-4 border-b border-ink pb-6 sm:flex-row sm:items-end sm:justify-between">
-      <div className="min-w-0">
-        {eyebrow ? <p className="eyebrow text-muted">{eyebrow}</p> : null}
-        <h1 id={id} className="mt-2 font-display text-h2 break-words">
+    <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+      <div className="flex min-w-0 flex-col gap-2">
+        {eyebrow ? <p className="members-eyebrow">{eyebrow}</p> : null}
+        <h1 id={id} className="text-[clamp(1.875rem,8.4vw,2.625rem)] leading-[1.05] font-extrabold tracking-[-0.035em] text-balance break-words">
           {title}
         </h1>
       </div>
@@ -35,9 +35,9 @@ export function Panel({ title, id, children, actions, className }: { title: Reac
 export function Metric({ label, value, note, href, emphasis }: { label: string; value: ReactNode; note?: ReactNode; href?: string; emphasis?: boolean }) {
   const body = (
     <>
-      <span className={cn("eyebrow", emphasis ? "text-muted-inverse" : "text-muted")}>{label}</span>
+      <span className={cn("eyebrow", emphasis ? "text-white" : "text-muted")}>{label}</span>
       <span className="mt-2 block text-xl font-bold tabular-nums break-words sm:text-3xl">{value}</span>
-      {note ? <span className={cn("mt-1 block text-sm", emphasis ? "text-muted-inverse" : "text-muted")}>{note}</span> : null}
+      {note ? <span className={cn("mt-1 block text-sm", emphasis ? "text-white" : "text-muted")}>{note}</span> : null}
     </>
   );
   const classes = cn("block h-full p-3 sm:p-5", emphasis ? "bg-ink text-paper" : "border border-line bg-white");
@@ -88,13 +88,13 @@ export function Notice({ children }: { children: ReactNode }) {
 }
 
 const linkStyles = {
-  primary: "bg-ink text-paper hover:bg-ink-soft",
+  primary: "bg-ink text-paper border border-ink hover:bg-white hover:text-ink",
   secondary: "border border-ink text-ink hover:bg-ink hover:text-paper",
 } as const;
 
 export function ActionLink({ href, children, variant = "secondary", className }: { href: string; children: ReactNode; variant?: keyof typeof linkStyles; className?: string }) {
   return (
-    <Link href={href} className={cn("inline-flex min-h-11 items-center justify-center px-4 text-sm font-semibold uppercase tracking-[0.1em] transition-colors", linkStyles[variant], className)}>
+    <Link href={href} className={cn("inline-flex min-h-11 items-center justify-center rounded-full px-5 text-sm font-semibold transition-colors", linkStyles[variant], className)}>
       {children}
     </Link>
   );
@@ -167,14 +167,14 @@ export function SearchBar({ action, children, label = "Search" }: { action: stri
   return (
     <form action={action} method="get" role="search" aria-label={label} className="mt-6 grid grid-cols-1 gap-3 sm:flex sm:flex-wrap sm:items-end">
       {children}
-      <button type="submit" className="inline-flex min-h-11 items-center justify-center bg-ink px-5 text-sm font-semibold uppercase tracking-[0.1em] text-paper hover:bg-ink-soft">
+      <button type="submit" className="inline-flex min-h-11 items-center justify-center bg-ink rounded-full px-5 text-sm font-semibold text-paper border border-ink hover:bg-white hover:text-ink">
         Apply
       </button>
     </form>
   );
 }
 
-const plainControl = "mt-1 block min-h-11 w-full border border-muted bg-white px-3 text-base hover:border-ink focus-visible:border-ink sm:w-auto";
+const plainControl = "mt-1 block min-h-11 w-full rounded-2xl border border-muted bg-white px-3 text-base hover:border-ink focus-visible:border-ink sm:w-auto";
 
 export function SearchInput({ name, label, defaultValue, type = "search" }: { name: string; label: string; defaultValue?: string; type?: "search" | "date" }) {
   return (

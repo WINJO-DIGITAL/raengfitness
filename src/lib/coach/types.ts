@@ -53,6 +53,8 @@ export interface FollowUp {
 export interface BookingRequest {
   id: string;
   created_at: string;
+  /** The sender's request key; the customer's reference ("RAENG-3F9A1C07") is made from it. */
+  idempotency_key?: string;
   kind: "booking" | "online";
   service: string;
   summary: string;
@@ -80,10 +82,16 @@ export interface ClassSessionRow {
   class_date: string;
   starts_at: string;
   duration_minutes: number;
+  /** The size that applies: the date's own, else the usual class size. */
   capacity: number | null;
+  /** Only what Alex set for this date (null: the usual size applies). */
+  capacity_set?: number | null;
   notes: string;
   booked: number;
   attended: number;
+  /** Set when the coach cancelled the whole class (akb_cancel_class). */
+  cancelled_at: string | null;
+  cancel_reason: string;
 }
 
 export interface Attendance {
@@ -94,6 +102,10 @@ export interface Attendance {
   request_id: string | null;
   status: AttendanceStatus;
   notes: string;
+  /** Paid with a credit from this membership period (migration 20261023000000). */
+  membership_period_id?: string | null;
+  /** Cancelled within 24 hours of the class: the credit is forfeited. */
+  late_cancel?: boolean;
 }
 
 export interface Package {

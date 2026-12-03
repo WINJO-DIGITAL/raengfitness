@@ -24,44 +24,16 @@ export interface ClassSession {
   start: TimeOfDay;
   /** Leave undefined until the client confirms class length. */
   durationMinutes?: number;
-  /** The class's own name, e.g. "KB HIIT". Falls back to the generic group class name. */
+  /** The class's name and one line about it, as Alex's mockup shows them (2026-10-29). */
   name?: string;
-  /** One line on what the class is. */
+  /** A short line under the name, e.g. "Full-body strength & conditioning.". */
+  tagline?: string;
   description?: string;
-}
-
-/** One class on one date. `slotId` is the weekly class it belongs to (its id in `Timetable.sessions`). */
-export interface ClassDate {
-  /** "YYYY-MM-DD". */
-  date: string;
-  slotId: string;
-  /** The start on that date, which may differ from the weekly class's usual time. */
-  start: TimeOfDay;
-  /** Shown beside the date, e.g. "Moved from Saturday 12 December". */
-  note?: string;
-}
-
-/**
- * A dated calendar that replaces the weekly timetable between `from` and `to`
- * (inclusive): only the listed classes run, so a moved class is simply listed
- * on its new date and time and omitted from the old one.
- */
-export interface ScheduleChange {
-  id: string;
-  /** e.g. "December 2026". */
-  label: string;
-  from: string;
-  to: string;
-  /** One line shown above the dates, e.g. what differs from the usual timetable. */
-  note?: string;
-  classes: ClassDate[];
 }
 
 export interface Timetable {
   status: ContentStatus;
   sessions: ClassSession[];
-  /** Dated calendars that override the weekly sessions for a period (e.g. a month with moved classes). */
-  changes?: ScheduleChange[];
 }
 
 export interface Price {
@@ -73,7 +45,9 @@ export interface Price {
   /** Shown after the amount, e.g. "per session". */
   unit: string;
   label: string;
-  /** A line under the price explaining what it covers. */
+  /** Sessions the price covers, where it's a bundle (shown as dots and a per-session figure). */
+  sessions?: number;
+  /** A line under the price saying what it covers. */
   description?: string;
 }
 
@@ -96,18 +70,13 @@ export interface FaqItem {
   status: ContentStatus;
 }
 
-export interface Logo {
-  src: string;
-  width: number;
-  height: number;
-  alt: string;
-}
-
 export interface Photo {
   src: string;
   width: number;
   height: number;
   alt: string;
+  /** CSS object-position for cropped frames, e.g. "50% 20%". Defaults to centre. */
+  position?: string;
 }
 
 /** One chapter of Alex's story, e.g. "Where it started". */

@@ -1,4 +1,3 @@
-import type { ScheduleChange } from "@/content/types";
 import { supabaseConfig, type Env } from "./env";
 import {
   BOOKABLE_SERVICES,
@@ -17,20 +16,19 @@ import {
 import { emailError, isValidEmail, messageError, nameError, phoneError, singleLine } from "./form-validation";
 import { formatLongDate, fromDateKey, toDateKey, type DateKey } from "./availability/dates";
 import { isClassDate } from "./availability/timetable";
-import { findClassOn } from "./class-dates";
 import type { PublishedClass } from "./class-sessions";
+import { BILLING_WEEKS, membershipPlans, type MembershipPlan } from "../content/memberships";
+import { classWaiver } from "../content/policy";
 
 /**
  * Booking requests from /book: server-side validation, spam checks, the
  * email Alex receives, and whether delivery is configured. Pure functions so
  * they can be unit-tested without a server.
  *
- * A request is not a confirmed booking: visitors choose a real class date
- * from the timetable (group classes) or their preferred days and times
- * (1:1 coaching, which also needs the option chosen: single session or
- * monthly package; and small group coaching, which is an enquiry), and Alex
- * confirms. Success is only reported once the request has been stored or
- * emailed.
+ * A request is not a confirmed booking: no capacity is known, so visitors
+ * choose a real class date from the confirmed timetable (group classes) or
+ * their preferred days and times (one-to-one), and Alex confirms. Success is
+ * only reported once the request has been stored or emailed.
  */
 
 /** Anything with FormData's `get`/`getAll` — keeps the parsers testable. */
@@ -76,14 +74,18 @@ export interface BookingRequest {
   /** 1:1 coaching only: a single session or the monthly package. "" for other services. */
   option: OneToOneOption | "";
   experience: BookingExperience;
+  /** The membership plan chosen on the plan cards, for group classes; "" for none. */
+  plan: MembershipPlan["id"] | "";
   name: string;
   email: string;
   phone: string;
   message: string;
   submissionId: string;
+  /** The participation and risk terms ticked (content/policy.ts classWaiver), with the wording's version and when. */
+  waiver: { version: string; at: string };
 }
 
-export type BookingField = "service" | "when" | "option" | "experience" | "name" | "email" | "phone" | "message";
+export type BookingField = "service" | "when" | "option" | "experience" | "name" | "email" | "phone" | "message" | "credit" | "waiver";
 export type FieldErrors<F extends string = BookingField> = Partial<Record<F, string>>;
 
 export type ParseResult<T, F extends string> =
@@ -97,13 +99,11 @@ export interface BookingParseOptions {
   now?: number;
   /** Confirmed classes offered for group classes; empty → preferences. */
   classes?: readonly PublishedClass[];
-  /** Dated calendars that replace the weekly classes for a period. */
-  changes?: readonly ScheduleChange[];
 }
 
 export function parseBookingRequest(
   source: FieldSource,
-  { now = Date.now(), classes = [], changes = [] }: BookingParseOptions = {},
+  { now = Date.now(), classes = [] }: BookingParseOptions = {},
 ): ParseResult<BookingRequest, BookingField> {
   if (isSpam(source, now)) return { kind: "spam" };
   if (text(source, "slot") !== "") return { kind: "demo" };
@@ -116,6 +116,9 @@ export function parseBookingRequest(
   const times = values(source, "times").filter((t): t is PreferredTime => PREFERRED_TIMES.some((o) => o.value === t));
   const experience = text(source, "experience");
   const option = text(source, "option");
+  // Only a real plan, and only with a group class; anything else is dropped, not an error.
+  const planId = text(source, "plan");
+  const plan = service === "group-class" ? (membershipPlans.find((p) => p.id === planId)?.id ?? "") : "";
   const name = singleLine(text(source, "name"));
   const email = singleLine(text(source, "email")).toLowerCase();
   const phone = singleLine(text(source, "phone"));
@@ -125,14 +128,16 @@ export function parseBookingRequest(
   if (service === "one-to-one" && !ONE_TO_ONE_OPTIONS.some((o) => o.value === option)) errors.option = "Choose a single session or the monthly package.";
   const usesSessions = service === "group-class" && classes.length > 0;
   if (usesSessions) {
-    const chosen = findClassOn(classDate, session, classes, changes);
-    if (!chosen || !isClassDate(classDate, chosen, toDateKey(new Date(now)), changes)) errors.when = "Choose a class date and time.";
+    const chosen = classes.find((c) => c.label === session);
+    if (!chosen || !isClassDate(classDate, chosen, toDateKey(new Date(now)))) errors.when = "Choose a class date and time.";
   } else if (days.length === 0) {
     errors.when = "Choose at least one day that suits you.";
   }
   if (!BOOKING_EXPERIENCE.some((o) => o.value === experience)) errors.experience = "Choose the option that best describes you.";
+  // The participation and risk terms must be ticked (owner, 2026-10-30): checked here, never only in the browser.
+  if (text(source, "waiver") !== "yes") errors.waiver = classWaiver.error;
 
-  const fieldErrors = { name: nameError(name), email: emailError(email), phone: phoneError(phone), message: messageError(message) };
+  const fieldErrors = { name: nameError(name), email: emailError(email), phone: phoneError(phone, true), message: messageError(message) };
   for (const [field, error] of Object.entries(fieldErrors)) if (error) errors[field as BookingField] = error;
 
   if (Object.keys(errors).length > 0) return { kind: "invalid", errors };
@@ -146,18 +151,15 @@ export function parseBookingRequest(
       times: usesSessions ? [] : times,
       option: service === "one-to-one" ? (option as OneToOneOption) : "",
       experience: experience as BookingExperience,
+      plan,
       name,
       email,
       phone,
       message,
       submissionId: submissionId(source),
+      waiver: { version: classWaiver.version, at: new Date(now).toISOString() },
     },
   };
-}
-
-/** "Single 1:1 session" for a 1:1 request; "" otherwise. */
-export function describeOption(option: string): string {
-  return option ? labelFor(ONE_TO_ONE_OPTIONS, option) : "";
 }
 
 /** "Mon and Wed · Evening" */
@@ -180,6 +182,17 @@ export function describeWhen(data: Pick<BookingRequest, "session" | "classDate" 
   return data.session ? describeClass(data) : describePreferences(data.days, data.times);
 }
 
+/** "Regular membership (£65 every 4 weeks, 8 class credits)", or "" for no plan. */
+export function describePlan(planId: string): string {
+  const plan = membershipPlans.find((p) => p.id === planId);
+  return plan ? `${plan.name} membership (£${plan.priceGbp} every ${BILLING_WEEKS} weeks, ${plan.credits} class credits)` : "";
+}
+
+/** "Single 1:1 session" for a 1:1 request; "" otherwise. */
+export function describeOption(option: string): string {
+  return option ? labelFor(ONE_TO_ONE_OPTIONS, option) : "";
+}
+
 /** The email Alex receives. Plain text: nothing from the visitor is rendered as HTML. */
 export function bookingEmail(data: BookingRequest): { subject: string; text: string } {
   const service = labelFor(BOOKABLE_SERVICES, data.service);
@@ -190,10 +203,12 @@ export function bookingEmail(data: BookingRequest): { subject: string; text: str
     `Service: ${service}`,
     ...(data.option ? [`Option: ${describeOption(data.option)}`] : []),
     data.session ? `Class: ${describeClass(data)}` : `Preferred: ${describePreferences(data.days, data.times)}`,
+    ...(data.plan ? [`Membership: ${describePlan(data.plan)}`] : []),
     `Experience: ${labelFor(BOOKING_EXPERIENCE, data.experience)}`,
     `Name: ${data.name}`,
     `Email: ${data.email}`,
     `Phone: ${data.phone || "not given"}`,
+    `Agreed to the participation and risk terms (version ${data.waiver.version}): ${data.waiver.at}`,
     "",
     "Message:",
     data.message || "(none)",
@@ -253,6 +268,14 @@ export interface FormState<F extends string = string> {
   status: "idle" | "error" | "success";
   message: string;
   errors: FieldErrors<F>;
+  /** On success of a request: the short reference to show the sender (and repeat in the email Alex and they get). */
+  reference?: string;
+  /**
+   * A group class for someone the free first class doesn't apply to: the email
+   * (trimmed, lower case) they booked with. The form says they've trained here
+   * before and the class is paid, then sends again with `confirmPaid`.
+   */
+  returning?: string;
 }
 
 export const initialFormState: FormState = { status: "idle", message: "", errors: {} };

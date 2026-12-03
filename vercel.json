@@ -7,8 +7,19 @@
       "schedule": "17 7 * * *"
     },
     {
-      "path": "/api/cron/square-reconcile",
+      "path": "/api/cron/stripe-reconcile",
       "schedule": "23 7 * * *"
+    },
+    {
+      "path": "/api/cron/membership-renewals",
+      "schedule": "11 6 * * *"
+    },
+    {
+      "path": "/api/cron/class-reminders",
+      "schedule": "41 7 * * *"
     }
+  ],
+  "regions": [
+    "dub1"
   ]
 }

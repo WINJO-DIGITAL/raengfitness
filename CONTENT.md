@@ -1,4 +1,14 @@
-# CONTENT — Alex K Bells
+# CONTENT — RAENG
+
+## RAENG editable slots (2026-10-21)
+
+Fill in with Alex's words, set `status: "confirmed"` once approved; empty or provisional slots are never shown on production (guarded by `content.test.ts`).
+- `src/content/coach.ts`: background, qualifications, philosophy, motivation (shown on home "Meet your coach" and About).
+- `src/content/home.ts`: `firstClassSteps` — the three-step wording under the home timetable; it restates the confirmed FAQ answers in `faq.ts`, so change both together.
+- `src/content/about.ts`: `aboutQuote` — Alex's line shown as a quote at the top of /about (from his RAENG launch post on Instagram, 26 Oct 2026, word for word).
+- `src/content/community.ts`: `testimonials` (written permission first; none exist).
+- `src/content/images.ts`: every photograph by role; replace files in `public/images/raeng/`.
+- Online coaching: only the three confirmed points (personalised programming, ongoing support, progression) are published; add further features to `services.ts` and `/online-coaching` only once confirmed.
 
 ## Where content lives (single source of truth)
 
@@ -23,7 +33,7 @@ Every customer-critical item has `status: "confirmed" | "provisional"`.
 | Route | Purpose |
 |---|---|
 | `/` | Answers Alex's four questions in order, each linked from the top menu: hero (**Book now** + whole video) → **Why kettlebells** `#why-kettlebells` (four numbered benefits in a 2 × 2 grid, one short line each, no button: the sections either side carry it; moved above the offers 2026-10-18 at the owner's request) → **What I offer** `#ways-to-train` (group / one-to-one / online as photo cards with prices, an "Enquire" button and a Details link each; a swipe carousel on phones and tablets, three columns on desktop) → **About Alex** `#about` (+ training stills, 9.6k followers) and his journey → **Where and how to book** `#how-to-book` (3 steps, "Book now" button, address + directions, when) → FAQ → closing CTA ("Book now" + "Message on Instagram") |
-| `/classes` | "Book now" + "How to join", timetable (`#timetable`), 3-step how to join (`#book`), location |
+| `/classes` | Hero (owner, 2026-10-27): the home hero film (`heroVideo`, content/media.ts) under the headline, with a pause button; the still `images.classes` if the film is off; "Book now" + "How to join", timetable (`#timetable`), 3-step how to join (`#book`), location |
 | `/coaching` | One-to-one (`#one-to-one`) and online (`#online`) |
 | `/contact` | Instagram (primary), email/phone when supplied, address, directions |
 | `/book` | **Public** since 2026-10-18 (linked by "Book now", in the sitemap, indexed). "Book your session": guided steps — service (group class or one-to-one) → when → your details. Group classes pick a real date from the confirmed timetable and see the class set out like Alex's listing (date, 1 hr, £10 per person, description); one-to-one picks preferred days/times. `/book/group-class` and `/book/one-to-one` start at step 2. Previews with `BOOKING_DEMO=true` show the labelled sample calendar instead |
@@ -68,7 +78,7 @@ Coach portal (`/coach/*`, signed in, never indexed): Dashboard, Requests, Client
 | Vector (SVG) logo | Not available — the JPG is the only version | Don't request again; derived PNGs are the master web assets |
 | Hero video (9 clips, 8.3 s, B&W, silent, 4:5; opens on the group class) | Generated 2026-10-15 from Alex's reel | `public/media/hero.webm`, `hero.mp4`, `hero-poster.jpg`; configured as `site.heroVideo`. Regenerate with `scripts/hero_video.py` (source reel not committed — 30 MB) |
 | Hero photo of Alex coaching | Not needed while the video is set | `public/images/`, set `site.photos.hero` |
-| About photo | Removed 2026-11-05 at Alex's request | The About section is about the brand and shows the training stills only |
+| About photo | Supplied 2026-10-17 | `public/images/alex/about.jpg` (`site.photos.about`), first in the About row |
 
 Regenerate all derived logo files with `python3 scripts/brand_assets.py` (needs Pillow) if the source changes.
 
@@ -105,4 +115,14 @@ Contact
 
 | Date | Item | Approved by |
 |---|---|---|
-| — | — | — |
+| 2026-11-02 | Refund policy (option B); records kept 6 years / 2 years / 12 months; class size 15 | Alex, via the owner |
+| 2026-11-05 | First class free: only a paid membership makes someone "not new"; returning customers told "You've trained with RAENG before, so this class is £12." before paying | Owner |
+| 2026-11-05 | 24 hours' notice is the rule for every cancellation: membership credit, payment (refunded in full) or free first class back; free-class cancellation rule confirmed | Alex, via the owner |
+
+## Home page slots awaiting content (2026-10-22)
+
+- **Member quotes:** `content/community.ts` (`testimonials`). The "In their words" section appears on the home page once an entry is `confirmed` (written permission, attribution as agreed). Empty now.
+- **Your first class:** `content/firstClass.ts`. Short beginner reassurance points in Alex's own words; the section appears under the at-a-glance strip once `confirmed`. Null now.
+
+## About: our philosophy (2026-10-27)
+Word for word from RAENG's philosophy card, supplied by the owner: `philosophy` in `src/content/about.ts` opens /about ("More than strength.", what แรง means, the belief, the purpose, Strength • Community • Discipline). Replaces the header "Strength is built through consistency." and the values intro line.

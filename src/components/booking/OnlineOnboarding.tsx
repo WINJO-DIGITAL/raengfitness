@@ -130,21 +130,26 @@ export function OnlineOnboarding({ mode }: { mode: "send" | "demo" }) {
     return (
       <div className="animate-step-in" role="status">
         <div className="bg-ink p-8 text-paper sm:p-12">
-          <p className="eyebrow text-muted-inverse">{demo ? "Demonstration complete" : "Enquiry sent"}</p>
+          <p className="eyebrow text-white">{demo ? "Demonstration complete" : "Enquiry sent"}</p>
           <h2 ref={headingRef} tabIndex={-1} className="mt-4 font-display text-h2 text-balance focus:outline-none">
             {demo ? "Nothing was sent" : "Thanks — Alex will reply personally"}
           </h2>
-          <p className="mt-5 max-w-xl text-lede text-muted-inverse">
+          <p className="mt-5 max-w-xl text-lede text-white">
             {demo
               ? "This was a demonstration, so your answers weren't sent. Once sending is switched on, they go straight to Alex."
               : `Alex will read your answers and get back to you${
                   a.contactMethod === "phone" ? " by phone" : a.contactMethod === "instagram" ? " on Instagram" : ""
                 }${a.contactMethod === "email" ? ` at ${serverState.message}` : ""} to talk through your training.`}
           </p>
+          {!demo && serverState.reference ? (
+            <p className="mt-5 max-w-xl text-white">
+              Your reference: <span className="font-semibold">{serverState.reference}</span>. We&apos;ve emailed you a copy.
+            </p>
+          ) : null}
         </div>
         <Link
           href="/"
-          className="mt-6 inline-flex min-h-11 items-center text-sm font-semibold uppercase tracking-[0.08em] underline-offset-[6px] hover:underline"
+          className="mt-6 inline-flex min-h-11 items-center text-sm font-semibold underline-offset-4 hover:underline"
         >
           Back to the homepage
         </Link>
@@ -333,7 +338,7 @@ export function OnlineOnboarding({ mode }: { mode: "send" | "demo" }) {
               {serverState.status === "error" ? (
                 <ErrorSummary focusRef={summaryRef} message={serverState.message} errors={[]} />
               ) : null}
-              <dl className="divide-y divide-line border-y border-ink">
+              <dl className="card divide-y divide-line px-5">
                 {[
                   { label: "Main goal", value: goalText, step: 0, field: "goal" as const },
                   {

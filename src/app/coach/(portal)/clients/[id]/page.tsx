@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { CoachLoading } from "@/components/coach/CoachLoading";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -8,15 +9,17 @@ import { clientBalances, clientEvents, getClient, listConsents, listFollowUps } 
 import { portalContext } from "@/lib/coach/context";
 import { collect, type Db } from "@/lib/coach/db";
 import { loadMessage } from "@/lib/coach/errors";
-import { ATTENDANCE_STATUS, CLIENT_STATUS, CONSENT_KIND, CONTACT_METHOD, PAYMENT_METHOD, PAYMENT_STATUS, PT_STATUS, REQUEST_STATUS, SERVICE, SUBSCRIPTION_STATUS } from "@/lib/coach/labels";
+import { ATTENDANCE_STATUS, CLIENT_STATUS, CONSENT_KIND, CONTACT_METHOD, MEMBERSHIP_STATUS, PAYMENT_METHOD, PAYMENT_STATUS, PT_STATUS, REQUEST_STATUS, SERVICE, SUBSCRIPTION_STATUS } from "@/lib/coach/labels";
+import { BILLING_WEEKS } from "@/content/memberships";
+import { creditsLine, listMemberships, listPeriods } from "@/lib/coach/memberships";
 import { listCharges, listPayments } from "@/lib/coach/ledger";
 import { formatPence, penceToInput } from "@/lib/coach/money";
 import { listCheckIns, listSubscriptions } from "@/lib/coach/online";
 import { listRequests } from "@/lib/coach/requests";
 import { PAYMENT_STATE_LABEL, paymentState } from "@/lib/coach/revenue";
 import { addDays, formatDate, formatDateTime, formatStamp } from "@/lib/coach/time";
-import { squareConfig } from "@/lib/square/config";
-import { listOpenLinks } from "@/lib/square/sync";
+import { stripeConfig } from "@/lib/stripe/config";
+import { listOpenLinks } from "@/lib/stripe/sync";
 import type { ActivityEvent, Client } from "@/lib/coach/types";
 import { ClientFields } from "@/components/coach/ClientFields";
 import { ActionForm, Field, MoneyField, SelectField, SubmitButton, TextArea } from "@/components/coach/form";
@@ -29,8 +32,10 @@ import {
   addPackageAction,
   cancelPackageAction,
   deleteClientAction,
+  eraseClientAction,
+  signOutEverywhereAction,
   toggleFollowUpAction,
-  squareLinkAction,
+  stripeLinkAction,
   updateClientAction,
   voidChargeAction,
   withdrawConsentAction,
@@ -41,6 +46,7 @@ export const metadata: Metadata = { title: "Client" };
 const TABS = [
   { value: "overview", label: "Overview" },
   { value: "bookings", label: "Bookings" },
+  { value: "membership", label: "Membership" },
   { value: "payments", label: "Payments" },
   { value: "packages", label: "Packages" },
   { value: "online", label: "Online coaching" },
@@ -53,9 +59,9 @@ export default function ClientPage({ params, searchParams }: PageProps<"/coach/c
   return (
     <>
       <p className="text-sm">
-        <TextLink href="/coach/clients">← Clients</TextLink>
+        <TextLink href="/coach/clients">Clients</TextLink>
       </p>
-      <Suspense fallback={<p className="mt-8 text-muted">Loading the client…</p>}>
+      <Suspense fallback={<CoachLoading />}>
         <ClientView params={params} searchParams={searchParams} />
       </Suspense>
     </>
@@ -79,8 +85,8 @@ async function ClientView({ params, searchParams }: { params: PageProps<"/coach/
     <>
       <div className="mt-4 flex flex-col gap-3 border-b border-ink pb-6 sm:flex-row sm:items-end sm:justify-between">
         <div className="min-w-0">
-          <p className="eyebrow text-muted">Client since {formatDate(client.created_at.slice(0, 10))}</p>
-          <h1 className="mt-2 font-display text-h2 break-words">{client.full_name}</h1>
+          <p className="members-eyebrow">Client since {formatDate(client.created_at.slice(0, 10))}</p>
+          <h1 className="mt-2 text-[clamp(1.875rem,8.4vw,2.625rem)] leading-[1.05] font-extrabold tracking-[-0.035em] text-balance break-words">{client.full_name}</h1>
           <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
             <Badge tone={client.status === "active" ? "strong" : "plain"}>{CLIENT_STATUS[client.status]}</Badge>
             {client.email ? (
@@ -126,6 +132,7 @@ async function ClientView({ params, searchParams }: { params: PageProps<"/coach/
 
       {tab === "overview" ? <Overview db={db} client={client} today={today} /> : null}
       {tab === "bookings" ? <Bookings db={db} client={client} today={today} /> : null}
+      {tab === "membership" ? <Memberships db={db} client={client} today={today} /> : null}
       {tab === "payments" ? <Payments db={db} client={client} today={today} /> : null}
       {tab === "packages" ? <Packages db={db} client={client} today={today} /> : null}
       {tab === "online" ? <Online db={db} client={client} /> : null}
@@ -142,15 +149,22 @@ async function Overview({ db, client, today }: TabProps) {
   if (!loaded.ok) return <LoadError message={loadMessage(loaded.error)} />;
   const [consents, events] = loaded.data;
   return (
+    <>
+    <Memberships db={db} client={client} today={today} />
     <div className="grid grid-cols-1 gap-x-12 lg:grid-cols-2">
       <Panel title="Details" id="details-heading">
-        <ActionForm action={updateClientAction} label="Client details">
-          <input type="hidden" name="client" value={client.id} />
-          <ClientFields client={client} />
-          <div>
-            <SubmitButton pendingLabel="Saving…">Save details</SubmitButton>
+        <details>
+          <summary className="inline-flex min-h-11 cursor-pointer items-center font-semibold underline underline-offset-4">Edit details</summary>
+          <div className="mt-4">
+            <ActionForm action={updateClientAction} label="Client details">
+              <input type="hidden" name="client" value={client.id} />
+              <ClientFields client={client} />
+              <div>
+                <SubmitButton pendingLabel="Saving…">Save details</SubmitButton>
+              </div>
+            </ActionForm>
           </div>
-        </ActionForm>
+        </details>
       </Panel>
       <div>
         <Panel title="Consent records" id="consent-heading">
@@ -194,6 +208,35 @@ async function Overview({ db, client, today }: TabProps) {
         <Panel title="Activity" id="activity-heading">
           <ActivityList events={events} />
         </Panel>
+        <Panel title="Sign-in and privacy" id="privacy-heading">
+          <p className="text-sm text-muted">Sign them out on every device, for a lost or shared phone. They sign in again with a new email code.</p>
+          <div className="mt-3">
+            <ActionForm action={signOutEverywhereAction} label="Sign out everywhere">
+              <input type="hidden" name="client" value={client.id} />
+              <div>
+                <SubmitButton variant="secondary">Sign out everywhere</SubmitButton>
+              </div>
+            </ActionForm>
+          </div>
+          {client.full_name === "Deleted client" && !client.email ? (
+            <p className="mt-5 text-sm">Their personal details have been deleted.</p>
+          ) : (
+            <>
+              <p className="mt-5 text-sm text-muted">
+                If they ask for their personal details to be deleted: their name, contact details, notes, messages and coaching records go, and payments and
+                charges stay (tax rules require them). Only once nothing is running for them.
+              </p>
+              <div className="mt-3">
+                <ActionForm action={eraseClientAction} confirm={`Delete ${client.full_name}'s personal details? This can't be undone.`} label="Delete personal details">
+                  <input type="hidden" name="client" value={client.id} />
+                  <div>
+                    <SubmitButton variant="secondary">Delete personal details</SubmitButton>
+                  </div>
+                </ActionForm>
+              </div>
+            </>
+          )}
+        </Panel>
         <Panel title="Remove" id="remove-heading">
           <p className="text-sm text-muted">Only for records added by mistake with no bookings or payments. Otherwise set the status to Former, so their history is kept.</p>
           <div className="mt-3">
@@ -207,6 +250,7 @@ async function Overview({ db, client, today }: TabProps) {
         </Panel>
       </div>
     </div>
+    </>
   );
 }
 
@@ -352,9 +396,9 @@ async function Payments({ db, client, today }: TabProps) {
   if (!loaded.ok) return <LoadError message={loadMessage(loaded.error)} />;
   const [charges, payments] = loaded.data;
   const sorted = [...charges].sort((a, b) => b.due_on.localeCompare(a.due_on));
-  // Card payments by Square link, only when Square is configured for this deployment.
-  const square = squareConfig();
-  const links = square ? new Map((await listOpenLinks(db, client.id)).map((l) => [l.charge_id, l])) : new Map<string, never>();
+  // Card payments by Stripe link, only when Stripe is configured for this deployment.
+  const stripe = stripeConfig();
+  const links = stripe ? new Map((await listOpenLinks(db, client.id)).map((l) => [l.charge_id, l])) : new Map<string, never>();
   return (
     <>
       <Panel title="Charges" id="charges-heading" actions={<TextLink href={`/coach/finances/payments/new?client=${client.id}`}>Record a payment</TextLink>}>
@@ -380,14 +424,14 @@ async function Payments({ db, client, today }: TabProps) {
                     {!c.voided_at ? (
                       <>
                         {c.outstanding_pence > 0 ? <TextLink href={`/coach/finances/payments/new?client=${client.id}&charge=${c.id}`}>Pay</TextLink> : null}
-                        {square && c.outstanding_pence > 0 ? (
+                        {stripe && c.outstanding_pence > 0 ? (
                           links.get(c.id) ? (
                             <a href={links.get(c.id)!.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center text-sm font-semibold underline underline-offset-4">
-                              Card link{square.environment === "sandbox" ? " (test)" : ""}
-                              <span className="sr-only"> for {formatPence(links.get(c.id)!.amount_pence)} (opens Square in a new tab)</span>
+                              Card link{stripe.environment === "sandbox" ? " (test)" : ""}
+                              <span className="sr-only"> for {formatPence(links.get(c.id)!.amount_pence)} (opens Stripe in a new tab)</span>
                             </a>
                           ) : (
-                            <ActionForm action={squareLinkAction} label="Create a card payment link">
+                            <ActionForm action={stripeLinkAction} label="Create a card payment link">
                               <input type="hidden" name="charge" value={c.id} />
                               <SubmitButton variant="secondary">Card link</SubmitButton>
                             </ActionForm>
@@ -438,7 +482,7 @@ async function Payments({ db, client, today }: TabProps) {
             {payments.map((p) => (
               <li key={p.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
                 <span>
-                  <TextLink href={`/coach/finances/payments/${p.id}`}>{formatPence(p.amount_pence)}</TextLink> · {formatDate(p.paid_on)} · {PAYMENT_METHOD[p.method]}{p.provider === "square" ? " (Square)" : p.provider === "square_sandbox" ? " (Square test)" : ""} · {SERVICE[p.service]}
+                  <TextLink href={`/coach/finances/payments/${p.id}`}>{formatPence(p.amount_pence)}</TextLink> · {formatDate(p.paid_on)} · {PAYMENT_METHOD[p.method]}{p.provider === "stripe" ? " (Stripe)" : p.provider === "stripe_test" || p.provider === "square_sandbox" ? " (Stripe test)" : ""} · {SERVICE[p.service]}
                   {p.refunded_pence ? <span className="block text-muted">{formatPence(p.refunded_pence)} refunded</span> : null}
                   {p.status === "received" && p.unallocated_pence > 0 ? <span className="block text-muted">{formatPence(p.unallocated_pence)} not yet set against a charge</span> : null}
                 </span>
@@ -513,6 +557,43 @@ async function Packages({ db, client, today }: TabProps) {
           </ActionForm>
         </div>
       </div>
+    </Panel>
+  );
+}
+
+async function Memberships({ db, client, today }: TabProps) {
+  const memberships = await listMemberships(db, { clientId: client.id });
+  if (!memberships.ok) return <LoadError message={loadMessage(memberships.error)} />;
+  const periods = memberships.data.length ? await listPeriods(db, memberships.data.map((m) => m.id)) : { ok: true as const, data: [] };
+  if (!periods.ok) return <LoadError message={loadMessage(periods.error)} />;
+  const hasCurrent = memberships.data.some((m) => m.status !== "cancelled");
+  return (
+    <Panel
+      title="Membership"
+      id="membership-heading"
+      actions={hasCurrent ? undefined : <TextLink href={`/coach/memberships/new?client=${client.id}`}>Start a membership</TextLink>}
+    >
+      {memberships.data.length ? (
+        <ul className="divide-y divide-line border-y border-line text-sm">
+          {memberships.data.map((m) => {
+            const current = periods.data.find((p) => p.membership_id === m.id && p.period_start <= today && p.period_end >= today);
+            return (
+              <li key={m.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+                <span>
+                  <TextLink href={`/coach/memberships/${m.id}`}>{m.plan_name}</TextLink> · {formatPence(m.price_pence)} every {BILLING_WEEKS} weeks · {m.credits} credits
+                  <span className="block text-muted">
+                    {current ? `${creditsLine(current)} until ${formatDate(current.period_end)}` : "No period covers today"}
+                    {m.status === "active" ? ` · renews ${formatDate(m.next_period_on)}` : ""}
+                  </span>
+                </span>
+                <Badge tone={m.status === "active" ? "strong" : "muted"}>{MEMBERSHIP_STATUS[m.status]}</Badge>
+              </li>
+            );
+          })}
+        </ul>
+      ) : (
+        <p className="text-sm text-muted">Not a member. Classes are pay as you go.</p>
+      )}
     </Panel>
   );
 }

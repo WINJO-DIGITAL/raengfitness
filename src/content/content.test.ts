@@ -3,6 +3,9 @@ import { services } from "./services";
 import { timetable } from "./classes";
 import { faq } from "./faq";
 import { journey } from "./journey";
+import { coach } from "./coach";
+import { aboutQuote } from "./about";
+import { testimonials } from "./community";
 
 // Guards against accidental publication: anything not yet approved by the
 // client must stay provisional. Update deliberately when Alex confirms.
@@ -12,26 +15,23 @@ describe("content approval state", () => {
       .flatMap((s) => s.prices.map((p) => `${s.id}:${p.label}:${p.amountGbp}:${p.status}`))
       .sort();
     expect(confirmed).toEqual([
-      "group-classes:Per class:10:confirmed",
+      "group-classes:Per class:12:confirmed",
       "one-to-one:Monthly package:130:confirmed",
       "one-to-one:Single 1:1 session:35:confirmed",
       "online-coaching:Monthly:79:confirmed",
     ]);
   });
 
-  it("publishes the latest timetable with class names (Alex, 2026-11-05)", () => {
+  it("publishes the timetable confirmed on 2026-10-15", () => {
     expect(timetable.status).toBe("confirmed");
-    expect(timetable.sessions.map((s) => `${s.day} ${s.start} ${s.name}`)).toEqual([
-      "Monday 18:30 KB HIIT",
-      "Wednesday 18:30 Double KB",
-      "Saturday 09:00 KB Mix",
-    ]);
-    expect(timetable.sessions.every((s) => s.description)).toBe(true);
+    expect(timetable.sessions.map((s) => `${s.day} ${s.start}`)).toEqual(["Monday 18:30", "Wednesday 18:30", "Saturday 08:30"]);
+    expect(timetable.sessions.map((s) => s.name)).toEqual(["Single KB", "Double KB", "KB Mix"]);
     expect(timetable.sessions.every((s) => s.durationMinutes === 60)).toBe(true);
   });
 
   it("derives the timetable FAQ status from the timetable", () => {
-    expect(faq.find((f) => f.id === "when")?.status).toBe(timetable.status);
+    // The times question was removed (Alex, 2026-11-05); nothing in the FAQ depends on the timetable now.
+    expect(faq.every((f) => f.status === "confirmed")).toBe(true);
   });
 
   it("never publishes Alex's journey with placeholders or missing photos", () => {
@@ -50,6 +50,16 @@ describe("content approval state", () => {
   it("has unique ids within each list", () => {
     for (const ids of [services.map((s) => s.id), timetable.sessions.map((s) => s.id), faq.map((f) => f.id)]) {
       expect(new Set(ids).size).toBe(ids.length);
+    }
+  });
+
+  it("keeps unsupplied RAENG content out of the site", () => {
+    // Nothing has been supplied for these slots; none may be published until Alex confirms it.
+    expect(testimonials.filter((t) => t.status === "confirmed")).toEqual([]);
+    // The quote is Alex's own words from his launch post (Instagram, 26 Oct 2026).
+    expect(aboutQuote?.text).toBe("Be part of something bigger than just a workout.");
+    for (const field of [coach.background, coach.qualifications, coach.philosophy, coach.motivation]) {
+      expect(field === null || field.status === "provisional").toBe(true);
     }
   });
 });

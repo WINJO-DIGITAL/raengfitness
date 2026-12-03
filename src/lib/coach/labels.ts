@@ -84,7 +84,9 @@ export const CONTACT_METHOD: Record<Exclude<ContactMethod, "">, string> = {
 
 /** Messages for the portal's own database rules ("akb:<rule>"). */
 export const RULE_MESSAGES: Record<string, string> = {
-  class_full: "That class is full. Raise its capacity or choose another date.",
+  class_full: "That class is full. Raise the class size or choose another date.",
+  invalid_capacity: "Choose a class size from 1 to 200.",
+  class_cancelled: "That class has been cancelled, so nobody can be booked onto it.",
   package_used_up: "That package has no sessions left.",
   package_inactive: "That package is cancelled.",
   package_other_client: "That package belongs to another client.",
@@ -105,9 +107,20 @@ export const RULE_MESSAGES: Record<string, string> = {
   subscription_ended: "The subscription has ended.",
   no_price: "Set a price first.",
   invalid_status: "That status isn't allowed.",
-  provider_managed: "This was a Square card payment. Refund it in the Square Dashboard; the refund then shows here automatically.",
-  currency_mismatch: "Square reported a currency other than GBP, so it wasn't recorded.",
-  invalid_environment: "Square isn't set up correctly for this site.",
-  sandbox_in_production: "Square test payments can't be recorded in the live database.",
-  live_in_test: "Live Square payments can't be recorded in a test database.",
+  provider_managed: "This was a Stripe card payment. Refund it in the Stripe Dashboard; the refund then shows here automatically.",
+  currency_mismatch: "Stripe reported a currency other than GBP, so it wasn't recorded.",
+  invalid_environment: "Stripe isn't set up correctly for this site.",
+  sandbox_in_production: "Stripe test payments can't be recorded in the live database.",
+  live_in_test: "Live Stripe payments can't be recorded in a test database.",
+  no_credits: "No credits left in this membership period. Book the place as pay as you go instead.",
+  no_membership: "They have no membership period covering that class date.",
+  credit_outside_period: "That class is outside the membership period.",
+  credit_not_theirs: "That credit belongs to someone else.",
+  membership_cancelled: "This membership is cancelled. Start a new one instead.",
+};
+
+export const MEMBERSHIP_STATUS: Record<"active" | "paused" | "cancelled", string> = {
+  active: "Active",
+  paused: "Paused",
+  cancelled: "Cancelled",
 };

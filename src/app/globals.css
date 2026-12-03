@@ -1,41 +1,50 @@
 @import "tailwindcss";
 
 /*
- * Design tokens — see DESIGN.md. Monochrome only.
- * Measured contrast (WCAG 2.x): ink/paper 17.9:1, muted/paper 6.9:1,
- * muted/surface 6.2:1, muted-inverse/ink 8.0:1, muted-inverse/ink-soft 7.0:1.
- * `line` is decorative only (1.4:1) — never use it for text.
+ * Design tokens, see DESIGN.md. The UI uses exactly four colours (client
+ * brief 2026-10-22), and nothing else: no tints, opacities, gradients, extra
+ * greys, hover colours or pure black.
+ *
+ *   ink    #171717  headings, text, buttons
+ *   paper  #F5F2EB  the page background (warm off-white cream)
+ *   white  #FFFFFF  alternate sections, cards, selected surfaces
+ *   grey   #777873  borders, dividers, large type, supporting details
+ *
+ * Measured contrast (WCAG 2.x): ink/paper 16.0:1, ink/white 17.9:1,
+ * white/ink 17.9:1. The grey is 3.98:1 on paper and 4.45:1 on white, which is
+ * below the 4.5:1 AA threshold for small text, so grey is NEVER used for body
+ * or small text: only for borders, dividers and large type (24px, or 18.7px
+ * bold, where 3:1 is enough). Secondary text is ink in a lighter weight.
  */
 @theme {
-  --color-ink: #0b0b0b;
-  --color-ink-soft: #1c1c1b;
-  --color-paper: #f6f4ef;
+  --color-ink: #171717;
+  --color-paper: #f5f2eb;
   --color-white: #ffffff;
-  --color-surface: #ece9e2;
-  --color-line: #d6d2c9;
-  --color-line-inverse: #333331;
-  --color-muted: #57544e;
-  --color-muted-inverse: #a9a59d;
+  --color-grey: #777873;
+  /* Role names kept so existing components keep working; each is one of the four. */
+  --color-surface: #ffffff;
+  --color-line: #777873;
+  --color-muted: #171717;
 
   --font-sans: var(--font-archivo), ui-sans-serif, system-ui, sans-serif;
 
-  /* Fluid type scale (min at 320px, max at ~1280px) */
-  --text-display: clamp(1.875rem, 0.9rem + 5vw, 5.25rem);
-  --text-display--line-height: 0.95;
+  /* Fluid type scale (min at 320px, max at ~1280px). Warm tech (owner's pick C,
+     2026-10-26): bigger, sentence case, tight tracking. */
+  --text-display: clamp(2.75rem, 1.9rem + 4vw, 5.25rem);
+  --text-display--line-height: 1.02;
   /* Hero headline beside media (lg+): each short sentence on one line. */
   --text-display-split: clamp(2.5rem, 0.4rem + 3.4vw, 3.75rem);
-  --text-display-split--line-height: 0.95;
-  --text-h1: clamp(1.75rem, 1rem + 3.5vw, 4rem);
-  --text-h1--line-height: 1;
-  --text-h2: clamp(1.5rem, 1.1rem + 2vw, 2.75rem);
-  --text-h2--line-height: 1.05;
+  --text-display-split--line-height: 1.02;
+  --text-h1: clamp(2.25rem, 1.5rem + 3.2vw, 4rem);
+  --text-h1--line-height: 1.05;
+  --text-h2: clamp(2rem, 1.55rem + 2vw, 3.25rem);
+  --text-h2--line-height: 1.08;
   --text-h3: clamp(1.25rem, 1.15rem + 0.5vw, 1.5rem);
-  --text-h3--line-height: 1.2;
+  --text-h3--line-height: 1.25;
   --text-lede: clamp(1.0625rem, 1rem + 0.35vw, 1.25rem);
   --text-lede--line-height: 1.55;
 
-  --tracking-display: -0.02em;
-  --tracking-eyebrow: 0.16em;
+  --tracking-display: -0.025em;
 
   --breakpoint-2xs: 22.5rem;
   --breakpoint-xs: 26rem;
@@ -98,18 +107,75 @@
   }
 }
 
+/* Warm tech (owner's pick C, 2026-10-26): sentence case, bold, tight. Calm, not shouting. */
 @utility font-display {
-  font-weight: 800;
-  font-stretch: 112%;
+  font-weight: 700;
   letter-spacing: var(--tracking-display);
-  text-transform: uppercase;
 }
 
+/* Labels above titles, set like the tagline under Alex's logo
+   ("STRENGTH • COMMUNITY • DISCIPLINE", launch post 2026-10-26): small,
+   spaced capitals, medium weight. */
 @utility eyebrow {
   font-size: 0.75rem;
-  font-weight: 600;
-  letter-spacing: var(--tracking-eyebrow);
+  line-height: 1.5;
+  font-weight: 500;
   text-transform: uppercase;
+  letter-spacing: 0.2em;
+}
+
+/*
+ * Type hierarchy (mobile pass, 2026-10-26): page and section titles
+ * font-display 700 (32 px+ on phones); card titles card-title 600 at 18 px;
+ * body 400 at 16 px; details and labels 14 px. Prices are 700.
+ */
+@utility card-title {
+  font-size: 1.125rem;
+  line-height: 1.35;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+/*
+ * Rows between thin rules: the site's list style (owner, 2026-10-26: no
+ * cards, less scrolling; the home page set it, the inner pages follow).
+ * rule-list draws the line above the first row; each rule-row the line below.
+ */
+@utility rule-list {
+  border-top: 1px solid var(--color-line);
+}
+/* Short lists as white cards, no bullets, no lines (owner, 2026-10-30: lines only between sections, white cards for the items inside one). */
+@utility lined {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  & > li {
+    background: var(--color-white);
+    border-radius: 1.25rem;
+    padding: 1.125rem 1.25rem;
+  }
+}
+@utility rule-row {
+  border-bottom: 1px solid var(--color-line);
+  padding-block: 1rem;
+}
+
+/* A sideways-scrolling row without a visible scrollbar (it still scrolls by swipe, trackpad and keys). */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+/*
+ * A panel in the booking, joining and account flows: a thin grey outline on
+ * the cream page, no white fill (2026-10-27: the same edge as the home page's
+ * swipe slides, so every boxed shape on the site looks alike).
+ */
+@utility card {
+  border: 1px solid var(--color-line);
+  border-radius: 1.25rem;
 }
 
 @utility container-page {
@@ -126,56 +192,34 @@
 }
 
 /*
- * Hero headline: a soft halo and a slow sheen, like light moving across
- * polished steel. Monochrome only. Unlayered so it sets the headline colour
- * outright. Without background-clip: text it is plain paper (ink on desktop).
- * The sheen crosses in about 2.5 s, then rests; under reduced motion it never runs.
+ * A hairline where one home-page section ends and the next begins (owner,
+ * 2026-10-30: "not too obvious, not too blocky"). It sits in the space between
+ * sections at the page's text width, none after the film or a page header.
+ * Lines are only used between sections; the items inside one are white cards.
+ * Decorative only.
  */
-.hero-headline {
-  color: var(--color-paper);
+.section-rules > section {
+  position: relative;
 }
-
-@media (width >= 64rem) {
-  .hero-headline {
-    color: var(--color-ink);
+.section-rules > section + section::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 1rem;
+  right: 1rem;
+  max-width: calc(78rem - 2rem);
+  margin-inline: auto;
+  border-top: 1px solid var(--color-line);
+  pointer-events: none;
+  @media (width >= 40rem) {
+    left: 1.5rem;
+    right: 1.5rem;
+    max-width: calc(78rem - 3rem);
   }
-}
-
-@supports ((background-clip: text) or (-webkit-background-clip: text)) {
-  .hero-headline {
-    /* Base #d4d1ca keeps over 12:1 against the ink fade; the band of pure white is the sheen. */
-    background-image: linear-gradient(105deg, #d4d1ca 0%, #d4d1ca 36%, #ffffff 50%, #d4d1ca 64%, #d4d1ca 100%);
-    background-size: 250% 100%;
-    background-position: 100% 0;
-    -webkit-background-clip: text;
-    background-clip: text;
-    color: transparent;
-    filter: drop-shadow(0 0 1px rgb(255 255 255 / 0.4)) drop-shadow(0 0 22px rgb(246 244 239 / 0.35));
-    animation: hero-sheen 7s cubic-bezier(0.4, 0, 0.2, 1) 0.8s infinite;
-  }
-
-  /* Desktop: ink on paper, so a graphite sheen and no halo. */
   @media (width >= 64rem) {
-    .hero-headline {
-      background-image: linear-gradient(105deg, var(--color-ink) 0%, var(--color-ink) 40%, #6b6862 50%, var(--color-ink) 60%, var(--color-ink) 100%);
-      filter: none;
-    }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .hero-headline {
-      animation: none;
-    }
-  }
-}
-
-@keyframes hero-sheen {
-  0% {
-    background-position: 100% 0;
-  }
-  35%,
-  100% {
-    background-position: 0% 0;
+    left: 2.5rem;
+    right: 2.5rem;
+    max-width: calc(78rem - 5rem);
   }
 }
 
@@ -186,13 +230,1162 @@
  * without IntersectionObserver, so content is never hidden by default.
  */
 @media (prefers-reduced-motion: no-preference) {
-  html[data-reveal-ready] [data-reveal] {
+  /* Cinematic, back by the owner's request (2026-10-28; was cut to a plain fade
+     on 2026-10-24): blocks come into focus from a soft blur as they rise, photos
+     settle from a slight zoom, and each page's opening heading does the same on
+     load. Lighter on phones. Blocks without data-reveal are covered too: the
+     second selector is lib/reveal.ts AUTO_REVEAL, which the script watches. */
+  html[data-reveal-ready] [data-reveal],
+  html[data-reveal-ready] #main section > .container-page > :not([data-reveal]):not([class*="grid"]):not(:has([data-reveal])),
+  html[data-reveal-ready] #main section > .container-page > [class*="grid"] > :not([data-reveal]):not(:has([data-reveal])) {
     transition:
-      opacity 700ms cubic-bezier(0.2, 0, 0, 1) var(--reveal-delay, 0ms),
-      transform 700ms cubic-bezier(0.2, 0, 0, 1) var(--reveal-delay, 0ms);
+      opacity 1100ms cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms),
+      filter 1100ms cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms),
+      transform 1100ms cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms);
   }
-  html[data-reveal-ready] [data-reveal]:not([data-revealed]) {
+  html[data-reveal-ready] [data-reveal]:not([data-revealed]),
+  html[data-reveal-ready] #main section > .container-page > :not([data-reveal]):not([class*="grid"]):not(:has([data-reveal])):not([data-revealed]),
+  html[data-reveal-ready] #main section > .container-page > [class*="grid"] > :not([data-reveal]):not(:has([data-reveal])):not([data-revealed]) {
     opacity: 0;
-    transform: translateY(24px);
+    filter: blur(6px);
+    transform: translateY(16px);
+  }
+  /* The second block of a split section follows its heading. */
+  html[data-reveal-ready] #main section > .container-page > [class*="grid"] > :nth-child(2) {
+    --reveal-delay: 160ms;
+  }
+  html[data-reveal-ready] [data-reveal-photo] img {
+    transition: transform 1800ms cubic-bezier(0.16, 1, 0.3, 1) var(--reveal-delay, 0ms);
+  }
+  html[data-reveal-ready] [data-reveal-photo]:not([data-revealed]) img {
+    transform: scale(1.06);
+  }
+  /* Page load: the opening heading, then what follows it (buttons, links). */
+  html[data-reveal-ready] #main > :is(section, header):first-child h1:not([data-reveal] h1),
+  html[data-reveal-ready] #main > :is(section, header):first-child h1:not([data-reveal] h1) ~ * {
+    animation: reveal-load 1200ms cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
+  }
+  html[data-reveal-ready] #main > :is(section, header):first-child h1:not([data-reveal] h1) ~ * {
+    animation-delay: 380ms;
+  }
+  @media (width >= 40rem) {
+    html[data-reveal-ready] [data-reveal]:not([data-revealed]),
+    html[data-reveal-ready] #main section > .container-page > :not([data-reveal]):not([class*="grid"]):not(:has([data-reveal])):not([data-revealed]),
+    html[data-reveal-ready] #main section > .container-page > [class*="grid"] > :not([data-reveal]):not(:has([data-reveal])):not([data-revealed]) {
+      filter: blur(10px);
+      transform: translateY(22px);
+    }
+  }
+}
+@keyframes reveal-load {
+  from {
+    opacity: 0;
+    filter: blur(8px);
+    transform: translateY(18px);
+  }
+}
+
+/*
+ * Line drawings (owner's classes design, 2026-10-28): thin ink strokes with
+ * pathLength="1", drawn in as their data-reveal block scrolls into view.
+ * Without the reveal (reduced motion, no script) they are simply drawn.
+ */
+.ln {
+  fill: none;
+  stroke: var(--color-ink);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 1;
+  stroke-dashoffset: 0;
+}
+.ln-faint {
+  stroke: var(--color-line);
+  stroke-width: 1.4;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-reveal-ready] [data-reveal] .ln {
+    transition: stroke-dashoffset 1.2s cubic-bezier(0.6, 0, 0.2, 1) calc(var(--reveal-delay, 0ms) + 150ms);
+  }
+  html[data-reveal-ready] [data-reveal]:not([data-revealed]) .ln {
+    stroke-dashoffset: 1;
+  }
+}
+
+/* /about: the line under the senses of แรง settles in when a sense is chosen (SenseEntry). */
+@keyframes sense-in {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+}
+
+/* Opening curtain (lib/reveal.ts INTRO_SCRIPT): first visit only. The logo is
+   the supplied black artwork on the cream page colour (never recoloured). */
+.intro {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  html[data-intro] .intro {
+    position: fixed;
+    inset: 0;
+    z-index: 60;
+    display: grid;
+    place-items: center;
+    background: var(--color-paper);
+    pointer-events: none;
+    transition: transform 1100ms cubic-bezier(0.7, 0, 0.2, 1);
+  }
+  html[data-intro] .intro img {
+    width: min(46vw, 13rem);
+    height: auto;
+    animation: intro-logo 900ms cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  html[data-intro="out"] .intro {
+    transform: translateY(-100%);
+  }
+}
+@keyframes intro-logo {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* From lg the footer groups are always open: show the content of closed <details>. */
+@media (min-width: 64rem) {
+  .footer-group::details-content {
+    content-visibility: visible;
+    display: block;
+  }
+}
+
+/* Hero words on the film: a soft ink shadow keeps white text readable on
+   bright frames without a box, tint or glow (palette colour only; the blur
+   does the fading). */
+@utility hero-shadow {
+  text-shadow: 0 1px 12px var(--color-ink);
+}
+
+/* Header menu (2026-10-22): a slow, premium reveal. The panel unrolls from
+   the header line, then each link rises into place one after another.
+   Off for Reduce Motion. */
+@media (prefers-reduced-motion: no-preference) {
+  .menu-panel:not([hidden]) {
+    animation: menu-unroll 640ms cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .menu-panel:not([hidden]) .menu-rise {
+    animation: menu-rise 560ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation-delay: calc(160ms + var(--i, 0) * 70ms);
+  }
+}
+@keyframes menu-unroll {
+  from {
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes menu-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+
+/*
+ * 1:1 coaching header graphic (owner, 2026-10-27: option A). Static by
+ * default (brackets shown); it only moves without Reduce Motion.
+ */
+@media (prefers-reduced-motion: no-preference) {
+  .focus-photo { animation: focus-zoom 10s ease-in-out infinite alternate; }
+  .focus-corners { animation: focus-in 5s cubic-bezier(0.2, 0, 0, 1) infinite; }
+  .focus-tag { animation: focus-tag 5s ease infinite; }
+}
+@keyframes focus-zoom { from { transform: scale(1.02); } to { transform: scale(1.12) translate(-1%, -1.5%); } }
+@keyframes focus-in { 0% { opacity: 0; transform: scale(1.3); } 25%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+@keyframes focus-tag { 0%, 22% { opacity: 0; transform: translateY(6px); } 32%, 80% { opacity: 1; transform: none; } 100% { opacity: 0; } }
+
+/*
+ * Membership explainer (components/memberships/MembershipExplainer.tsx). Every
+ * mark rests in its final, visible state; the motion below is added only when
+ * the visitor has not asked for reduced motion. Four colours only.
+ */
+.mx-stage {
+  aspect-ratio: 1 / 0.86;
+  max-width: 32.5rem;
+  border-block: 1.5px solid var(--color-ink);
+  overflow: hidden;
+}
+.mx-scene {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.mx-scene text {
+  fill: var(--color-ink);
+}
+.mx-lbl {
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+}
+.mx-scene .mx-muted {
+  fill: var(--color-grey);
+}
+.mx-scene .mx-inv {
+  fill: var(--color-paper);
+}
+.mx-big {
+  font-size: 64px;
+  font-weight: 800;
+  letter-spacing: -0.03em;
+}
+.mx-ol {
+  fill: none;
+  stroke: var(--color-ink);
+  stroke-width: 1.5;
+}
+.mx-heavy {
+  stroke-width: 3;
+}
+.mx-fl {
+  fill: var(--color-ink);
+}
+.mx-pp {
+  fill: var(--color-paper);
+}
+.mx-hair {
+  fill: none;
+  stroke: var(--color-grey);
+  stroke-width: 1.5;
+}
+.mx-dash {
+  stroke-dasharray: 4 5;
+}
+.mx-tick {
+  fill: none;
+  stroke: var(--color-paper);
+  stroke-width: 2;
+}
+.mx-cross {
+  stroke-width: 2.5;
+  stroke-dasharray: var(--len);
+}
+.mx-draw {
+  stroke-dasharray: var(--len);
+}
+.mx-box {
+  fill: var(--color-paper);
+}
+.mx-scene * {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.mx-wipe {
+  transform-origin: left center;
+}
+.mx-caption {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 0.375rem 1.25rem;
+  align-items: start;
+  min-height: 7.5rem;
+  margin-top: 1.5rem;
+  max-width: 32.5rem;
+  font-size: clamp(1.25rem, 1.1rem + 1vw, 1.5rem);
+  line-height: 1.35;
+  font-weight: 500;
+}
+/* From lg the five terms are listed beside the picture instead (MembershipExplainer). */
+@media (width >= 64rem) {
+  .mx-split .mx-caption {
+    display: none;
+  }
+}
+.mx-caption > :first-child {
+  font-size: 0.9375rem;
+  padding-top: 0.3em;
+}
+.mx-seg {
+  position: relative;
+  display: block;
+  min-height: 2.75rem;
+  padding: 0;
+}
+.mx-track {
+  position: absolute;
+  inset-inline: 0;
+  top: 50%;
+  height: 3px;
+  translate: 0 -50%;
+  background: var(--color-grey);
+}
+.mx-fill {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  background: var(--color-ink);
+  transform-origin: left;
+  transform: scaleX(0);
+}
+.mx-fill.mx-done,
+.mx-fill.mx-cur {
+  transform: none;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .mx-swap {
+    animation: menu-rise 450ms cubic-bezier(0.3, 0.7, 0.2, 1) both;
+  }
+  .mx-cur {
+    animation: mx-fill 4600ms linear both;
+  }
+  .mx[data-paused] .mx-cur {
+    animation-play-state: paused;
+  }
+  .mx-a {
+    animation: var(--mx-n) var(--t, 0.6s) var(--d, 0s) cubic-bezier(0.3, 0.7, 0.2, 1) both;
+  }
+  .mx-pop {
+    --mx-n: mx-pop;
+  }
+  .mx-rise {
+    --mx-n: menu-rise;
+  }
+  .mx-fade {
+    --mx-n: mx-fade;
+  }
+  .mx-wipe {
+    --mx-n: mx-wipe;
+    --t: 0.5s;
+  }
+  .mx-draw {
+    --mx-n: mx-draw;
+  }
+  .mx-cross {
+    --mx-n: mx-draw;
+    --t: 0.5s;
+  }
+  .mx-gone {
+    --mx-n: mx-out;
+    --t: 1.6s;
+  }
+  .mx-hop {
+    animation: mx-hop 3680ms 300ms cubic-bezier(0.6, 0, 0.3, 1) both;
+  }
+  .mx-t1 {
+    animation: mx-tile1 3680ms 300ms steps(1, end) both;
+  }
+  .mx-t2 {
+    animation: mx-tile2 3680ms 300ms steps(1, end) both;
+  }
+  .mx-t3 {
+    animation: mx-tile3 3680ms 300ms steps(1, end) both;
+  }
+}
+@keyframes mx-fill {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: scaleX(1);
+  }
+}
+@keyframes mx-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes mx-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+@keyframes mx-wipe {
+  from {
+    transform: scaleX(0);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes mx-draw {
+  from {
+    stroke-dashoffset: var(--len);
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes mx-out {
+  0%,
+  40% {
+    opacity: 1;
+    transform: none;
+  }
+  100% {
+    opacity: 0;
+    transform: translate(18px, -14px) scale(0.7);
+  }
+}
+@keyframes mx-hop {
+  0%,
+  8%,
+  30%,
+  40% {
+    transform: translateX(-130px);
+  }
+  55%,
+  62% {
+    transform: translateX(0);
+  }
+  80%,
+  100% {
+    transform: translateX(130px);
+  }
+}
+@keyframes mx-tile1 {
+  0% {
+    stroke-width: 1.5;
+  }
+  8% {
+    stroke-width: 6;
+  }
+  40%,
+  100% {
+    stroke-width: 1.5;
+  }
+}
+@keyframes mx-tile2 {
+  0% {
+    stroke-width: 1.5;
+  }
+  55% {
+    stroke-width: 6;
+  }
+  63%,
+  100% {
+    stroke-width: 1.5;
+  }
+}
+@keyframes mx-tile3 {
+  0%,
+  79% {
+    stroke-width: 1.5;
+  }
+  80%,
+  100% {
+    stroke-width: 6;
+  }
+}
+
+/*
+ * Members area (owner's members design, 2026-10-28): an app-like frame with a
+ * bottom tab bar, a drawer and a bottom sheet (both native <dialog>), and a
+ * toast. Layout is Tailwind in the components; these are the shared pieces.
+ */
+.members-eyebrow {
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+}
+.members-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 3rem;
+  padding: 0.75rem 1.25rem;
+  border: 1.5px solid var(--color-ink);
+  border-radius: 999px;
+  font-weight: 600;
+  text-align: center;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .members-btn {
+    transition: background-color 200ms, color 200ms;
+  }
+}
+.members-btn:hover {
+  background: var(--color-ink);
+  color: var(--color-paper);
+}
+.members-btn-solid {
+  background: var(--color-ink);
+  color: var(--color-paper);
+}
+.members-btn-solid:hover {
+  background: var(--color-white);
+  color: var(--color-ink);
+}
+.members-btn:disabled {
+  opacity: 0.6;
+}
+.members-chip {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--color-grey);
+  border-radius: 999px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  transition: background-color 200ms, color 200ms;
+}
+.members-chip:hover {
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+.members-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-weight: 600;
+  font-size: 0.9375rem;
+  text-decoration: underline;
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 6px;
+}
+.members-link:hover {
+  text-decoration: none;
+}
+.members-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  min-height: 6rem;
+  padding: 0.875rem;
+  border-radius: 18px;
+  border: 1.5px solid var(--color-white);
+  background: var(--color-white);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.members-tile:hover {
+  border-color: var(--color-ink);
+}
+/* A tapped menu tile or button looks pressed at once and stays pressed until the next page arrives (LinkPending; owner, 2026-11-04). */
+.members-tile:active,
+.members-tile:has(.link-pending),
+.members-btn:active,
+.members-btn:has(.link-pending) {
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+  color: var(--color-paper);
+  /* Snaps to the palette's ink and paper at once: no blend of colours in between. */
+  transition: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .members-tile {
+    transition: transform 120ms;
+  }
+  .members-tile:active,
+  .members-tile:has(.link-pending) {
+    transition: transform 120ms;
+  }
+  .members-tile:active,
+  .members-btn:active {
+    transform: scale(0.97);
+  }
+}
+.members-menu-item {
+  display: flex;
+  width: 100%;
+  min-height: 2.75rem;
+  align-items: center;
+  gap: 0.75rem;
+  padding: 0.6875rem 0.625rem;
+  border-radius: 12px;
+  font-size: 0.9375rem;
+  font-weight: 500;
+  text-align: left;
+}
+.members-menu-item:hover,
+.members-menu-item:focus-visible {
+  background: var(--color-paper);
+}
+.members-tabs {
+  background: var(--color-paper);
+}
+.members-tab {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 10px 0 12px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  opacity: 0.72;
+}
+.members-tab[aria-current="page"] {
+  font-weight: 700;
+  opacity: 1;
+}
+.members-tab[aria-current="page"]::before {
+  content: "";
+  position: absolute;
+  top: -1px;
+  width: 28px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--color-ink);
+}
+.members-toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(84px + env(safe-area-inset-bottom));
+  z-index: 30;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 12px 18px;
+  border-radius: 999px;
+  background: var(--color-ink);
+  color: var(--color-paper);
+  font-size: 0.875rem;
+  font-weight: 600;
+  opacity: 0;
+  pointer-events: none;
+  transform: translate(-50%, 20px);
+  transition: opacity 300ms, transform 300ms;
+}
+.members-toast:empty {
+  padding: 0;
+}
+.members-toast.is-on {
+  opacity: 1;
+  transform: translate(-50%, 0);
+}
+.members-drawer,
+.members-sheet {
+  position: fixed;
+  /* Above the tab bar also when rendered open without JavaScript (not in the top layer). */
+  z-index: 40;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  border: 0;
+  background: var(--color-paper);
+  color: var(--color-ink);
+}
+.members-drawer {
+  inset: 0 auto 0 0;
+  width: min(340px, 86vw);
+  height: 100dvh;
+  padding: calc(14px + env(safe-area-inset-top)) 22px calc(22px + env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left));
+  overflow-y: auto;
+}
+.members-sheet {
+  inset: auto 0 0 0;
+  width: 100%;
+  border-radius: 26px 26px 0 0;
+  background: var(--color-white);
+  padding: 12px max(22px, env(safe-area-inset-right)) calc(22px + env(safe-area-inset-bottom)) max(22px, env(safe-area-inset-left));
+}
+/* A sheet with a long form (the coach's booking details): scrolls inside itself. */
+.members-sheet-scroll {
+  max-height: 92dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.members-sheet:not([open]),
+.members-drawer:not([open]) {
+  display: none;
+}
+/* Dimmed with opacity, not a mixed colour (four-colour palette). */
+.members-drawer::backdrop,
+.members-sheet::backdrop {
+  background: var(--color-ink);
+  opacity: 0.4;
+}
+.members-menu[hidden] {
+  display: none;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .members-drawer[open] {
+    animation: members-drawer-in 400ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .members-sheet[open] {
+    animation: members-sheet-in 400ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .members-drawer[open]::backdrop,
+  .members-sheet[open]::backdrop {
+    animation: members-fade 300ms ease-out;
+  }
+  .members-menu:not([hidden]) {
+    transform-origin: top right;
+    animation: members-menu-in 250ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .members-view {
+    animation: members-view-in 350ms ease-out both;
+  }
+  .members-ring-fill {
+    transition: stroke-dashoffset 700ms cubic-bezier(0.2, 0.8, 0.2, 1);
+  }
+  .members-slot:active {
+    transform: scale(0.97);
+  }
+}
+@keyframes members-drawer-in {
+  from {
+    transform: translateX(-102%);
+  }
+}
+@keyframes members-sheet-in {
+  from {
+    transform: translateY(105%);
+  }
+}
+@keyframes members-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 0.4;
+  }
+}
+@keyframes members-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px) scale(0.97);
+  }
+}
+@keyframes members-view-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+.members-input {
+  display: block;
+  width: 100%;
+  min-height: 3rem;
+  padding: 0.625rem 1rem;
+  border: 1.5px solid var(--color-grey);
+  border-radius: 16px;
+  background: var(--color-white);
+  color: var(--color-ink);
+  font-size: 1rem;
+}
+.members-input:focus-visible {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+  border-color: var(--color-ink);
+}
+.members-input[readonly] {
+  background: transparent;
+  border-style: dashed;
+}
+
+/* Raeng Coaching (owner's members design, 2026-10-28): the coaching area is dark.
+   The same four colours with ink and paper swapped, so every utility inside
+   (bg-paper, text-ink, border-line...) follows. The design's brass accent is
+   not used: the site has four colours. */
+.coaching-dark {
+  --color-ink: #f5f2eb;
+  --color-paper: #171717;
+  --color-white: #171717;
+  --color-surface: #171717;
+  --color-muted: #f5f2eb;
+  --color-line: #777873;
+}
+.coaching-scale input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+}
+.coaching-scale label {
+  position: relative;
+  display: grid;
+  min-height: 3rem;
+  place-items: center;
+  border: 1.5px solid var(--color-line);
+  border-radius: 14px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.coaching-scale label:has(input:checked) {
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+  color: var(--color-paper);
+}
+.coaching-scale label:has(input:focus-visible) {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+.coaching-done {
+  position: relative;
+  display: grid;
+  width: 2.75rem;
+  height: 2.75rem;
+  place-items: center;
+  border: 1.5px solid var(--color-line);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.coaching-done input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  cursor: pointer;
+}
+.coaching-done svg {
+  width: 1.25rem;
+  height: 1.25rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.4;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  visibility: hidden;
+}
+.coaching-done:has(input:checked) {
+  background: var(--color-ink);
+  border-color: var(--color-ink);
+  color: var(--color-paper);
+}
+.coaching-done:has(input:checked) svg {
+  visibility: visible;
+}
+.coaching-done:has(input:focus-visible) {
+  outline: 2px solid var(--color-ink);
+  outline-offset: 2px;
+}
+
+/*
+ * Confirmation screens (owner, 2026-11-02): the page after a card payment or a
+ * Direct Debit set-up. A badge (a turning ring while Stripe's word is awaited,
+ * an ink disc with a drawn tick once it has come), the plain words, a short
+ * list of what was set up, and the steps. Four colours only. The motion is
+ * decoration: with Reduce Motion the ring is still and the tick is just there.
+ */
+.cf-badge {
+  display: grid;
+  place-items: center;
+  width: 5.5rem;
+  height: 5.5rem;
+  border-radius: 999px;
+}
+.cf-badge-wait {
+  border: 1.5px solid var(--color-line);
+  background: var(--color-white);
+  color: var(--color-ink);
+}
+.cf-badge-done {
+  background: var(--color-ink);
+  color: var(--color-paper);
+}
+.cf-badge-stop {
+  border: 1.5px solid var(--color-ink);
+  background: var(--color-white);
+  color: var(--color-ink);
+}
+.cf-badge:has(.cf-wait) {
+  width: 6.5rem;
+  height: 6.5rem;
+  border: 1.5px solid var(--color-line);
+  background: var(--color-white);
+}
+.cf-wait {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+}
+.cf-wait .cf-ring {
+  position: absolute;
+  inset: 0.375rem;
+  width: auto;
+  height: auto;
+}
+.cf-mark {
+  width: 2.6rem;
+  height: auto;
+}
+.cf-progress {
+  position: relative;
+  height: 2px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--color-line);
+}
+.cf-progress span {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 35%;
+  border-radius: inherit;
+  background: var(--color-ink);
+}
+.cf-ring {
+  width: 3.5rem;
+  height: 3.5rem;
+}
+.cf-ring circle {
+  fill: none;
+  stroke-width: 3;
+}
+.cf-ring .cf-track {
+  stroke: var(--color-line);
+}
+.cf-ring .cf-arc {
+  stroke: currentColor;
+  stroke-linecap: round;
+  stroke-dasharray: 40 120;
+}
+.cf-tick {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+.cf-tick path {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  stroke-dasharray: 32;
+  stroke-dashoffset: 0;
+}
+.cf-tick-sm {
+  width: 0.875rem;
+  height: 0.875rem;
+}
+.cf-tick-sm path {
+  stroke-width: 5.5;
+  animation: none;
+}
+.cf-dot {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 1.5rem;
+  height: 1.5rem;
+  border-radius: 999px;
+  border: 1.5px solid var(--color-line);
+  background: var(--color-white);
+  color: var(--color-paper);
+}
+.cf-dot-done {
+  border-color: var(--color-ink);
+  background: var(--color-ink);
+}
+.cf-dot-active {
+  border-color: var(--color-ink);
+}
+.cf-dot-active::after {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: var(--color-ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .cf-ring {
+    animation: cf-turn 1.05s linear infinite;
+  }
+  .cf-badge-done {
+    animation: cf-pop 520ms cubic-bezier(0.3, 0.7, 0.2, 1) both;
+  }
+  .cf-tick path {
+    animation: cf-draw 460ms 260ms cubic-bezier(0.4, 0, 0.2, 1) both;
+  }
+  .cf-rise {
+    animation: cf-rise 560ms cubic-bezier(0.3, 0.7, 0.2, 1) both;
+    animation-delay: var(--cf-delay, 0ms);
+  }
+  .cf-dot-active::after {
+    animation: cf-beat 1.2s ease-in-out infinite;
+  }
+  .cf-wait .cf-ring {
+    animation-duration: 1.6s;
+    animation-timing-function: cubic-bezier(0.5, 0.15, 0.5, 0.85);
+  }
+  .cf-mark {
+    animation: cf-breathe 2.4s ease-in-out infinite;
+  }
+  .cf-progress span {
+    animation: cf-slide 1.6s cubic-bezier(0.6, 0, 0.4, 1) infinite;
+  }
+}
+@keyframes cf-breathe {
+  50% {
+    opacity: 0.55;
+    transform: scale(0.94);
+  }
+}
+@keyframes cf-slide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(290%);
+  }
+}
+@keyframes cf-turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@keyframes cf-pop {
+  from {
+    transform: scale(0.6);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes cf-draw {
+  from {
+    stroke-dashoffset: 32;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+@keyframes cf-rise {
+  from {
+    transform: translateY(14px);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes cf-beat {
+  50% {
+    transform: scale(0.55);
+  }
+}
+
+/*
+ * Loading screens for the members and coach dashboards (owner, 2026-11-02): a
+ * tap on a tab answers on the next frame with the shape of the page, then the
+ * real page streams in. White blocks on the cream page; the beat is only
+ * there when motion is allowed.
+ */
+.sk {
+  border-radius: 1.25rem;
+  background: var(--color-white);
+  border: 1px solid var(--color-line);
+}
+.sk-bar {
+  height: 0.875rem;
+  border-radius: 999px;
+  background: var(--color-white);
+  border: 1px solid var(--color-line);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .sk,
+  .sk-bar {
+    animation: sk-beat 1.3s ease-in-out infinite;
+  }
+}
+@keyframes sk-beat {
+  50% {
+    opacity: 0.55;
+  }
+}
+
+/* A tapped tab looks pressed at once, before the next page has arrived (TabPending). */
+.members-tab:has(.tab-pending) {
+  font-weight: 700;
+  opacity: 1;
+}
+.tab-pending {
+  position: absolute;
+  top: -1px;
+  left: 50%;
+  width: 28px;
+  height: 2px;
+  margin-left: -14px;
+  border-radius: 2px;
+  background: var(--color-ink);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .tab-pending {
+    transform-origin: left;
+    animation: mx-fill 900ms ease-out both;
+  }
+}
+
+/*
+ * A receipt prints on its own (account Payments, 2026-11-03): everything else
+ * on the page is hidden on paper, and the receipt sits at the top.
+ */
+@media print {
+  body:has(.print-receipt) * {
+    visibility: hidden;
+  }
+  body:has(.print-receipt) .print-receipt,
+  body:has(.print-receipt) .print-receipt * {
+    visibility: visible;
+  }
+  .print-receipt {
+    position: absolute;
+    inset: 0 0 auto 0;
+  }
+}
+
+/*
+ * Page transitions (owner, 2026-11-05: "smooth like this website"). React's
+ * <ViewTransition default="page"> (app/layout.tsx) wraps the page and footer;
+ * the header has its own name so it stays still, and the open menu inside it
+ * fades out as the new page arrives. The old page leaves quickly, the new one
+ * settles in gently from a few pixels below. Off for Reduce Motion, and
+ * browsers without view transitions simply change page as before.
+ */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+}
+::view-transition-old(.page) {
+  animation: 160ms cubic-bezier(0.4, 0, 1, 1) both page-out;
+}
+::view-transition-new(.page) {
+  animation: 380ms cubic-bezier(0.16, 1, 0.3, 1) 90ms both page-in;
+}
+/* Leaving from the open menu: the menu covers the old page, so the old page goes at once and the menu fades straight into the new one. */
+html:active-view-transition-type(from-menu)::view-transition-old(.page) {
+  animation: none;
+  opacity: 0;
+}
+::view-transition-group(site-header) {
+  animation-duration: 220ms;
+}
+@keyframes page-out {
+  to {
+    opacity: 0;
+  }
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }

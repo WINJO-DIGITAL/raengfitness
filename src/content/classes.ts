@@ -1,90 +1,68 @@
-import type { ClassDate, Timetable } from "./types";
+import type { Timetable } from "./types";
 
 /**
- * Group class timetable. Class names, descriptions and times updated
- * 2026-11-05 from Alex's latest timetable (RAENG website changes): Monday
- * 18:30 KB HIIT, Wednesday 18:30 Double KB, Saturday 09:00 KB Mix. Slot ids
- * are kept from the earlier timetable so existing class dates and bookings in
- * the coach portal still line up. The 60-minute length was confirmed for the
- * earlier timetable (2026-10-17); Alex to confirm it still applies. See CORE.md.
+ * Group class timetable as supplied by the client.
  *
- * December 2026 runs to Alex's own class calendar (supplied 2026-12-03), which
- * replaces the weekly timetable for the month: Saturday classes start at 08:30
- * (December only), Sat 12th moves to Tue 8th at 19:00, Sat 19th moves to Sun
- * 20th at 10:00, and the last class is Wed 30th. The moved classes keep the
- * Saturday class's id ("sat-morning").
+ * Confirmed for publication by the project owner on 2026-10-15; the
+ * 60-minute length on 2026-10-17 (Alex's own class listing); Saturday moved to
+ * 9:00 am by the owner on 2026-10-22, then to 8:30 am on 2026-11-09 (Alex). See CORE.md.
+ * Class names, taglines and descriptions: as shown in Alex's mockup, checked against it 2026-11-09 (Single KB, Double KB, KB Mix).
  */
-const mon = "mon-evening";
-const wed = "wed-evening";
-const sat = "sat-morning";
-
-const december2026: ClassDate[] = [
-  { date: "2026-12-02", slotId: wed, start: "18:30" },
-  { date: "2026-12-05", slotId: sat, start: "08:30" },
-  { date: "2026-12-07", slotId: mon, start: "18:30" },
-  { date: "2026-12-08", slotId: sat, start: "19:00", note: "Moved from Saturday 12 December" },
-  { date: "2026-12-09", slotId: wed, start: "18:30" },
-  { date: "2026-12-14", slotId: mon, start: "18:30" },
-  { date: "2026-12-16", slotId: wed, start: "18:30" },
-  { date: "2026-12-20", slotId: sat, start: "10:00", note: "Moved from Saturday 19 December" },
-  { date: "2026-12-21", slotId: mon, start: "18:30" },
-  { date: "2026-12-23", slotId: wed, start: "18:30" },
-  { date: "2026-12-26", slotId: sat, start: "08:30" },
-  { date: "2026-12-28", slotId: mon, start: "18:30" },
-  { date: "2026-12-30", slotId: wed, start: "18:30", note: "Last class of the month" },
-];
-
 export const timetable: Timetable = {
   status: "confirmed",
   sessions: [
-    {
-      id: "mon-evening",
-      day: "Monday",
-      start: "18:30",
-      durationMinutes: 60,
-      name: "KB HIIT",
-      description: "Kettlebell conditioning and full-body training to build strength and fitness.",
-    },
-    {
-      id: "wed-evening",
-      day: "Wednesday",
-      start: "18:30",
-      durationMinutes: 60,
-      name: "Double KB",
-      description: "Build strength, coordination and control using two kettlebells.",
-    },
-    {
-      id: "sat-morning",
-      day: "Saturday",
-      start: "09:00",
-      durationMinutes: 60,
-      name: "KB Mix",
-      description: "A varied session combining strength, conditioning and kettlebell skills.",
-    },
+    { id: "mon-evening", day: "Monday", start: "18:30", durationMinutes: 60, name: "Single KB", tagline: "Full-body strength & conditioning.", description: "Build strength, develop technique and improve fitness using a single kettlebell. Focus on fundamental movements, strength development and conditioning." },
+    { id: "wed-evening", day: "Wednesday", start: "18:30", durationMinutes: 60, name: "Double KB", tagline: "Strength, power & technique.", description: "Take your training further with two kettlebells. Develop strength, coordination and control through movements such as squats, cleans, presses and carries." },
+    { id: "sat-morning", day: "Saturday", start: "08:30", durationMinutes: 60, name: "KB Mix", tagline: "Strength, movement & conditioning.", description: "A varied full-body session combining single and double kettlebell exercises. Build strength, improve movement and develop overall fitness through a mix of training styles." },
   ],
-  changes: [{
-      id: "december-2026",
-      label: "December 2026",
-      from: "2026-12-01",
-      to: "2026-12-31",
-      note: "Saturday classes start at 8:30 am in December only.",
-      classes: december2026,
-    },],
 };
 
 /**
- * How Alex describes group classes in general (his class listing, supplied by
- * the project owner 2026-10-17). Used where a class has no description of its own.
+ * The usual group class size (owner, 2026-10-29: 12 for now, then 15 as in Alex's mockup). Alex changes it
+ * in the coach portal (stored in the database); this is what applies until he
+ * does, and if the database can't be read.
+ */
+export const defaultClassCapacity = 15;
+
+/**
+ * How Alex describes every group class (his class listing, supplied by the
+ * project owner 2026-10-17). Shown when someone picks a class date.
  */
 export const groupClass = {
   name: "Kettlebell Training",
   description:
     "A 60-minute kettlebell training session designed to build strength, conditioning and movement quality. Suitable for all experience levels, with exercises scaled to your ability.",
   payment: "Pay by bank transfer or cash.",
-  /**
-   * Places per class (15, from Alex's website changes; Alex to confirm).
-   * Shown to visitors as "N spaces remaining" or "Full", never as booked/capacity. The coach can set a
-   * different capacity for a single date in the portal.
-   */
-  capacity: 15,
+  /** Shown with the length on the chosen class in the booking form (owner, 2026-10-28; the description says the same). */
+  level: "All levels",
+  /** The same, as the short labels on /classes. */
+  paymentMethods: ["Bank transfer", "Cash"],
 } as const;
+
+/**
+ * Booking a group class and paying online (owner's decisions, 2026-10-27):
+ * the place is held for 15 minutes while paying. Cancelling 24 hours or more
+ * before refunds the payment in full (Alex, 2026-11-05; it was a credit for
+ * another class before then); later, or not turning up, the class is used.
+ * The database enforces the same rule (migrations 20261029000000 and
+ * 20261124000000). Shown only where online payment is on.
+ */
+export const onlineClassBooking = {
+  payment: "Pay online when you book.",
+  paymentMethods: ["Pay online when you book"],
+  hold: "Your place is held for 15 minutes while you pay.",
+  cancel:
+    "Cancel at least 24 hours before and you'll get your money back in full. Later than that, or if you don't turn up, there's no refund.",
+  /** For a class booked with a class credit. */
+  cancelCredit:
+    "Cancel at least 24 hours before and you'll get your class credit back. Later than that, or if you don't turn up, the credit is used.",
+} as const;
+
+/**
+ * Asked for by Alex (2026-11-09): arrive 10 minutes early so classes start on
+ * time and beginners have time to go over the basic movements. Used in the
+ * group class confirmations (pay-online and member credit bookings).
+ */
+export const arriveEarlyMinutes = 10;
+
+export const arriveEarlyNote = `Please arrive ${arriveEarlyMinutes} minutes early so we can start on time. If you're new, this gives Alex time to go over the basic movements with you.`;

@@ -1,5 +1,5 @@
 import { beforeAll, describe, expect, it } from "vitest";
-import { addAttendee, addPackage, addPtSession, ensureClassSession, getClassSession, getPackage, listAttendance, reschedulePtSession, setAttendance, setPtStatus, updateClassSession } from "./bookings";
+import { addAttendee, addPackage, addPtSession, ensureClassSession, getClassSession, getDefaultCapacity, getPackage, getSlotCapacities, listAttendance, reschedulePtSession, setAttendance, setDefaultCapacity, setPtStatus, setSlotCapacity, updateClassSession } from "./bookings";
 import { createClient } from "./clients";
 import { isTimetableClass, classOccurrences } from "./classes";
 import type { Db } from "./db";
@@ -22,7 +22,7 @@ async function newClient() {
   return r.data.id;
 }
 
-const SAT = { slot: "sat-morning", date: "2026-10-24", startsAt: "2026-10-24T09:15:00.000Z", duration: 60 };
+const SAT = { slot: "sat-morning", date: "2026-10-24", startsAt: "2026-10-24T08:00:00.000Z", duration: 60 };
 
 describe("class dates", () => {
   it("accepts only real timetable dates within the window", () => {
@@ -37,9 +37,9 @@ describe("class dates", () => {
   it("lists classes in time order from the one timetable", () => {
     const week = classOccurrences("2026-10-19", "2026-10-25");
     expect(week.map((c) => `${c.date} ${c.slot.id}`)).toEqual(["2026-10-19 mon-evening", "2026-10-21 wed-evening", "2026-10-24 sat-morning"]);
-    // 09:00 UK time is 08:00 UTC in October (BST) and 09:00 UTC in November (GMT).
-    expect(week[2].startsAt).toBe("2026-10-24T08:00:00.000Z");
-    expect(classOccurrences("2026-11-07", "2026-11-07")[0].startsAt).toBe("2026-11-07T09:00:00.000Z");
+    // 08:30 UK time is 07:30 UTC in October (BST) and 08:30 UTC in November (GMT).
+    expect(week[2].startsAt).toBe("2026-10-24T07:30:00.000Z");
+    expect(classOccurrences("2026-11-07", "2026-11-07")[0].startsAt).toBe("2026-11-07T08:30:00.000Z");
   });
 });
 
@@ -62,8 +62,8 @@ describe("class attendance", () => {
     expect(charges.ok && charges.data[0].voided_at).not.toBeNull();
   });
 
-  it("enforces capacity only when one is set", async () => {
-    const date = { ...SAT, date: "2026-10-31", startsAt: "2026-10-31T10:15:00.000Z" };
+  it("enforces a class's own capacity when one is set", async () => {
+    const date = { ...SAT, date: "2026-10-31", startsAt: "2026-10-31T08:00:00.000Z" };
     const id = await ensureClassSession(db, date);
     expect(id.ok).toBe(true);
     if (!id.ok) return;
@@ -85,6 +85,81 @@ describe("class attendance", () => {
     expect(row.ok && row.data).toMatchObject({ capacity: 1, booked: 1 });
     const list = await listAttendance(db, { sessionIds: [id.data] });
     expect(list.ok && list.data.map((x) => x.status).sort()).toEqual(["booked", "cancelled"]);
+  });
+});
+
+describe("the usual class size", () => {
+  const date = { slot: "sat-morning", date: "2026-11-07", startsAt: "2026-11-07T08:00:00.000Z", duration: 60 };
+
+  it("is 15 until Alex changes it, applies to every class without its own size, and refuses a place once full", async () => {
+    expect(await getDefaultCapacity(db)).toBe(15);
+    const id = await ensureClassSession(db, date);
+    if (!id.ok) throw new Error("no session");
+    let row = await getClassSession(db, date.slot, date.date);
+    expect(row.ok && row.data).toMatchObject({ capacity: 15, capacity_set: null, booked: 0 });
+
+    expect((await setDefaultCapacity(db, 2)).ok).toBe(true);
+    expect(await getDefaultCapacity(db)).toBe(2);
+    const [a, b, c] = [await newClient(), await newClient(), await newClient()];
+    expect((await addAttendee(db, { clientId: a, ...date, pricePence: 1000, description: "x" })).ok).toBe(true);
+    expect((await addAttendee(db, { clientId: b, ...date, pricePence: 1000, description: "x" })).ok).toBe(true);
+    expect(await addAttendee(db, { clientId: c, ...date, pricePence: 1000, description: "x" })).toMatchObject({ ok: false, error: { rule: "class_full" } });
+    row = await getClassSession(db, date.slot, date.date);
+    expect(row.ok && row.data).toMatchObject({ capacity: 2, booked: 2 });
+
+    // A date's own size wins over the usual size; clearing it goes back to the usual size.
+    expect((await updateClassSession(db, id.data, { capacity: 3, notes: "" })).ok).toBe(true);
+    expect((await addAttendee(db, { clientId: c, ...date, pricePence: 1000, description: "x" })).ok).toBe(true);
+    row = await getClassSession(db, date.slot, date.date);
+    expect(row.ok && row.data).toMatchObject({ capacity: 3, capacity_set: 3, booked: 3 });
+    expect((await updateClassSession(db, id.data, { capacity: null, notes: "" })).ok).toBe(true);
+    row = await getClassSession(db, date.slot, date.date);
+    expect(row.ok && row.data).toMatchObject({ capacity: 2, capacity_set: null });
+
+    expect((await setDefaultCapacity(db, 15)).ok).toBe(true);
+  });
+
+  it("refuses a size outside 1 to 200", async () => {
+    expect(await setDefaultCapacity(db, 0)).toMatchObject({ ok: false, error: { rule: "invalid_capacity" } });
+    expect(await setDefaultCapacity(db, 201)).toMatchObject({ ok: false, error: { rule: "invalid_capacity" } });
+    expect(await getDefaultCapacity(db)).toBe(15);
+  });
+});
+
+describe("a usual class size for each class time (owner, 2026-11-04)", () => {
+  const sat = { slot: "sat-morning", date: "2026-11-14", startsAt: "2026-11-14T09:00:00.000Z", duration: 60 };
+  const mon = { slot: "mon-evening", date: "2026-11-16", startsAt: "2026-11-16T18:30:00.000Z", duration: 60 };
+
+  it("a slot's own size applies to that slot only, below a date's own size and above the all-classes size", async () => {
+    expect(await getSlotCapacities(db)).toEqual({});
+    expect((await setSlotCapacity(db, "sat-morning", 1)).ok).toBe(true);
+    expect(await getSlotCapacities(db)).toEqual({ "sat-morning": 1 });
+    const [satId, monId] = [await ensureClassSession(db, sat), await ensureClassSession(db, mon)];
+    if (!satId.ok || !monId.ok) throw new Error("no session");
+    expect(await getClassSession(db, sat.slot, sat.date)).toMatchObject({ ok: true, data: { capacity: 1, capacity_set: null } });
+    expect(await getClassSession(db, mon.slot, mon.date)).toMatchObject({ ok: true, data: { capacity: 15, capacity_set: null } });
+
+    const [a, b] = [await newClient(), await newClient()];
+    expect((await addAttendee(db, { clientId: a, ...sat, pricePence: 1000, description: "x" })).ok).toBe(true);
+    expect(await addAttendee(db, { clientId: b, ...sat, pricePence: 1000, description: "x" })).toMatchObject({ ok: false, error: { rule: "class_full" } });
+    // Monday is untouched by Saturday's size.
+    expect((await addAttendee(db, { clientId: a, ...mon, pricePence: 1000, description: "x" })).ok).toBe(true);
+    expect((await addAttendee(db, { clientId: b, ...mon, pricePence: 1000, description: "x" })).ok).toBe(true);
+
+    // A date's own size wins; clearing the slot's size goes back to the all-classes size.
+    expect((await updateClassSession(db, satId.data, { capacity: 2, notes: "" })).ok).toBe(true);
+    expect((await addAttendee(db, { clientId: b, ...sat, pricePence: 1000, description: "x" })).ok).toBe(true);
+    expect((await updateClassSession(db, satId.data, { capacity: null, notes: "" })).ok).toBe(true);
+    expect((await setSlotCapacity(db, "sat-morning", null)).ok).toBe(true);
+    expect(await getSlotCapacities(db)).toEqual({});
+    expect(await getClassSession(db, sat.slot, sat.date)).toMatchObject({ ok: true, data: { capacity: 15 } });
+  });
+
+  it("refuses a size outside 1 to 200 and a made-up slot name", async () => {
+    expect(await setSlotCapacity(db, "sat-morning", 0)).toMatchObject({ ok: false, error: { rule: "invalid_capacity" } });
+    expect(await setSlotCapacity(db, "sat-morning", 201)).toMatchObject({ ok: false, error: { rule: "invalid_capacity" } });
+    expect(await setSlotCapacity(db, "Sat Morning; drop table", 10)).toMatchObject({ ok: false, error: { rule: "invalid_slot" } });
+    expect(await getSlotCapacities(db)).toEqual({});
   });
 });
 

@@ -13,12 +13,11 @@ export function JsonLd() {
     name: site.name,
     description: site.description,
     url: siteUrl(),
-    // Generated from the supplied logo (src/app/icon.png, dark square).
-    ...(site.logo ? { logo: `${siteUrl()}/icon.png` } : {}),
-    sameAs: [site.social.instagram.url, site.social.facebook.url],
+    logo: `${siteUrl()}/icon.png`,
+    sameAs: [site.social.raeng.url, site.social.instagram.url, site.social.facebook.url],
     address: {
       "@type": "PostalAddress",
-      streetAddress: `${l.venue}, ${l.street}`,
+      streetAddress: l.street,
       addressLocality: l.town,
       addressRegion: l.region,
       postalCode: l.postcode,

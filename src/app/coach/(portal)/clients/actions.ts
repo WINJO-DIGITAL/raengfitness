@@ -18,10 +18,11 @@ import {
   type ClientInput,
 } from "@/lib/coach/clients";
 import { actionContext } from "@/lib/coach/context";
+import { rpc } from "@/lib/coach/db";
 import { dbMessage } from "@/lib/coach/errors";
 import { addCharge, getCharge, SERVICE_KEYS, voidCharge } from "@/lib/coach/ledger";
-import { squareConfig } from "@/lib/square/config";
-import { createChargeLink } from "@/lib/square/sync";
+import { stripeConfig } from "@/lib/stripe/config";
+import { closeCancelledLinks, createChargeLink } from "@/lib/stripe/sync";
 import type { ConsentKind } from "@/lib/coach/types";
 import { FormReader } from "@/lib/coach/validate";
 
@@ -83,6 +84,41 @@ export async function deleteClientAction(_prev: ActionState, formData: FormData)
     );
   }
   redirect("/coach/clients");
+}
+
+/** Signs the client's account out on every device (owner, 2026-11-03): a lost phone, a shared one, or on request. */
+export async function signOutEverywhereAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await actionContext();
+  if ("error" in ctx) return ctx.error;
+  const form = new FormReader(formData);
+  const id = form.id("client", { label: "a client", required: true });
+  if (!form.ok) return failure("That client no longer exists.");
+  const ended = await rpc<number>(ctx.db, "akb_member_end_sessions", { p_client: id });
+  if (!ended.ok) return failure(dbMessage(ended.error));
+  return success(ended.data > 0 ? `Signed out on ${ended.data} device${ended.data === 1 ? "" : "s"}.` : "They weren't signed in anywhere.");
+}
+
+/**
+ * Deletes a former client's personal details on request (UK GDPR right to
+ * erasure; owner, 2026-11-03; migration 20261117000000). Payments and charges
+ * stay, as UK tax rules require. Refused while something is still running.
+ */
+export async function eraseClientAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await actionContext();
+  if ("error" in ctx) return ctx.error;
+  const form = new FormReader(formData);
+  const id = form.id("client", { label: "a client", required: true });
+  if (!form.ok) return failure("That client no longer exists.");
+  const erased = await rpc<null>(ctx.db, "akb_erase_client", { p_client: id });
+  if (!erased.ok) {
+    return failure(
+      erased.error.kind === "rule" && erased.error.rule === "still_active"
+        ? "They still have a membership, coaching or a booking running. Cancel those first, then delete their details."
+        : dbMessage(erased.error),
+    );
+  }
+  refresh();
+  return success("Their personal details are deleted. Payments and charges are kept, as tax rules require.");
 }
 
 async function clientExists(ctx: Exclude<Awaited<ReturnType<typeof actionContext>>, { error: ActionState }>, id: string): Promise<ActionState | null> {
@@ -184,31 +220,35 @@ export async function voidChargeAction(_prev: ActionState, formData: FormData): 
   if (!charge.data) return failure("That charge no longer exists.");
   const result = await voidCharge(ctx.db, id, reason);
   if (!result.ok) return failure(dbMessage(result.error));
+  // Its Stripe page (if one was open) is closed too, so it can't be paid; the daily reconcile retries.
+  const stripe = stripeConfig();
+  if (stripe) await closeCancelledLinks(ctx.db, stripe, fetch, id).catch(() => 0);
   refresh();
   return success(charge.data.paid_pence > 0 ? "Charge cancelled. The money paid towards it is now their credit." : "Charge cancelled.");
 }
 
-/** A Square-hosted card payment link for what's owed on a charge. Recorded as paid only when Square confirms it. */
-export async function squareLinkAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+/** A Stripe-hosted card payment link for what's owed on a charge. Recorded as paid only when Stripe confirms it. */
+export async function stripeLinkAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
   const ctx = await actionContext();
   if ("error" in ctx) return ctx.error;
-  const square = squareConfig();
-  if (!square) return failure("Card payments aren't set up (see DEPLOYMENT.md → Square).");
+  const stripe = stripeConfig();
+  if (!stripe) return failure("Card payments aren't set up (see DEPLOYMENT.md → Stripe).");
   const form = new FormReader(formData);
   const id = form.id("charge", { label: "a charge", required: true });
   if (!form.ok) return failure(CHECK, form.errors);
-  const result = await createChargeLink(ctx.db, square, id);
+  const result = await createChargeLink(ctx.db, stripe, id);
   if (!result.ok) {
     const message = {
       "not-found": "That charge no longer exists.",
       "nothing-owed": "Nothing is owed on this charge.",
-      square: "Square didn't create the link. Nothing was charged; try again in a moment.",
+      "direct-debit": "This charge is being collected by the member's Direct Debit, so there is no card link to send.",
+      stripe: "Stripe didn't create the link. Nothing was charged; try again in a moment.",
       db: "The database isn't responding, so nothing was saved. Try again in a moment.",
     }[result.reason];
     return failure(message);
   }
   refresh();
-  return success("Payment link ready. Send it to the client; the payment shows here once Square confirms it.");
+  return success("Payment link ready. Send it to the client; the payment shows here once Stripe confirms it.");
 }
 
 export async function addPackageAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
