@@ -30,9 +30,38 @@ export interface ClassSession {
   description?: string;
 }
 
+/** One class on one date. `slotId` is the weekly class it belongs to (its id in `Timetable.sessions`). */
+export interface ClassDate {
+  /** "YYYY-MM-DD". */
+  date: string;
+  slotId: string;
+  /** The start on that date, which may differ from the weekly class's usual time. */
+  start: TimeOfDay;
+  /** Shown beside the date, e.g. "Moved from Saturday 12 December". */
+  note?: string;
+}
+
+/**
+ * A dated calendar that replaces the weekly timetable between `from` and `to`
+ * (inclusive): only the listed classes run, so a moved class is simply listed
+ * on its new date and time and omitted from the old one.
+ */
+export interface ScheduleChange {
+  id: string;
+  /** e.g. "December 2026". */
+  label: string;
+  from: string;
+  to: string;
+  /** One line shown above the dates, e.g. what differs from the usual timetable. */
+  note?: string;
+  classes: ClassDate[];
+}
+
 export interface Timetable {
   status: ContentStatus;
   sessions: ClassSession[];
+  /** Dated calendars that override the weekly sessions for a period (e.g. a month with moved classes). */
+  changes?: ScheduleChange[];
 }
 
 export interface Price {

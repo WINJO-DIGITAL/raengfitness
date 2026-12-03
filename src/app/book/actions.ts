@@ -11,7 +11,7 @@ import {
   type BookingRequest,
   type FormState,
 } from "@/lib/booking-request";
-import { publishedClasses } from "@/lib/class-sessions";
+import { publishedClassChanges, publishedClassOn, publishedClasses } from "@/lib/class-sessions";
 import { isFull } from "@/lib/class-spaces";
 import { loadClassPlaces } from "@/lib/class-spaces-server";
 import { deliverRequest } from "@/lib/deliver-request";
@@ -34,7 +34,7 @@ export async function submitBookingRequest(
     };
   }
 
-  const parsed = parseBookingRequest(formData, { classes: publishedClasses() });
+  const parsed = parseBookingRequest(formData, { classes: publishedClasses(), changes: publishedClassChanges() });
   if (parsed.kind === "demo") {
     return { status: "error", message: "Demonstration times can't be booked.", errors: {} };
   }
@@ -49,7 +49,7 @@ export async function submitBookingRequest(
   const { data } = parsed;
 
   // A class that has filled up since the page loaded can't be requested.
-  const chosen = data.session && data.classDate ? publishedClasses().find((c) => c.label === data.session) : undefined;
+  const chosen = data.session && data.classDate ? publishedClassOn(data.classDate, data.session) : undefined;
   if (chosen && data.classDate) {
     const places = await loadClassPlaces(data.classDate, chosen.id);
     if (places && isFull(places)) {
@@ -107,7 +107,7 @@ export async function submitBookingRequest(
 function requestDetails(data: BookingRequest): Record<string, string> {
   const details: Record<string, string> = { experience: labelFor(BOOKING_EXPERIENCE, data.experience) };
   if (data.option) details.option = labelFor(ONE_TO_ONE_OPTIONS, data.option);
-  const slot = publishedClasses().find((c) => c.label === data.session);
+  const slot = publishedClassOn(data.classDate, data.session);
   if (data.session && data.classDate && slot) {
     details.classDate = data.classDate;
     details.classSlot = slot.id;

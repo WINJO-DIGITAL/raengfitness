@@ -156,7 +156,11 @@ See Coach portal below.
 - [x] About: Alex's portrait and coach section removed; "About RAENG" focused on the brand
 - [x] FAQ: 1:1 vs small group; 1:1 answer updated
 
+- [x] December 2026 class calendar (2026-12-03): dated classes replace the weekly timetable for the month (Sat 8:30, Sat 12th → Tue 8th 19:00, Sat 19th → Sun 20th 10:00, last class Wed 30th); used by `/book`, the server checks, the coach portal and a "December 2026 class calendar" list on `/classes`
+
 ### To do
+- [ ] **P1** Alex to confirm January classes (the calendar says "last class Wed 30th"; the usual weekly timetable returns from 1 January). Then remove the December entry from `timetable.changes` (and the `/classes` list goes with it)
+- [ ] **P2** Check any December class dates already created in the coach portal: they keep the start time they were created with
 - [ ] **P1** Alex to confirm: capacity of 15, class length (60 min) for the new classes, the Saturday move to 09:00, and the new About / small group wording
 - [ ] **P1** Small group pricing, group size, days and times (none supplied, none shown)
 - [ ] **P1** Confirm whether the whole site is renamed from "Alex K Bells" to RAENG (only the About section and its menu link say RAENG today)

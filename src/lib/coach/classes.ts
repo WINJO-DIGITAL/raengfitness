@@ -1,15 +1,20 @@
 import { groupClass, timetable } from "@/content/classes";
 import { getService } from "@/content/services";
-import type { ClassSession, Weekday } from "@/content/types";
+import type { ClassSession } from "@/content/types";
+import { classesOnDate } from "../class-dates";
 import { poundsToPence } from "./money";
-import { addDays, addMonths, formatClock, formatDate, isDateKey, londonToUtc, weekday, type DateKey } from "./time";
+import { addDays, addMonths, formatClock, formatDate, isDateKey, londonToUtc, type DateKey } from "./time";
 
 /**
  * Group class dates for the portal, from the one timetable in
- * src/content/classes.ts (the same one the public site and /book use).
+ * src/content/classes.ts (the same one the public site and /book use),
+ * including any dated calendar that replaces the weekly classes for a period.
  */
 
-const WEEKDAYS: Weekday[] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
+/** The classes on a date: an occurrence's `slot` carries that date's own day and start. */
+function classesOn(date: DateKey): ClassSession[] {
+  return classesOnDate(date, timetable.sessions, timetable.changes);
+}
 
 export interface ClassOccurrence {
   date: DateKey;
@@ -30,28 +35,27 @@ export function findSlot(id: string): ClassSession | undefined {
 export const CLASS_DATE_LIMITS = { pastMonths: 24, futureMonths: 12 } as const;
 
 /**
- * Server check: is this a real class in the timetable (right weekday for the
- * slot) within the portal's window? Used before anything is written.
+ * Server check: does this class really run on this date (per the weekly
+ * timetable or the dated calendar for the period) within the portal's window?
+ * Used before anything is written.
  */
 export function isTimetableClass(date: string, slotId: string, today: DateKey): boolean {
-  const slot = findSlot(slotId);
-  if (!slot || !isDateKey(date)) return false;
+  if (!isDateKey(date)) return false;
   if (date < addMonths(today, -CLASS_DATE_LIMITS.pastMonths) || date > addMonths(today, CLASS_DATE_LIMITS.futureMonths)) return false;
-  return WEEKDAYS[weekday(date)] === slot.day;
+  return classesOn(date).some((c) => c.id === slotId);
 }
 
+/** A class on a date, with that date's own day and start when the calendar moves it. */
 export function occurrence(date: DateKey, slot: ClassSession): ClassOccurrence {
-  return { date, slot, startsAt: londonToUtc(date, slot.start) };
+  const dated = classesOn(date).find((c) => c.id === slot.id) ?? slot;
+  return { date, slot: dated, startsAt: londonToUtc(date, dated.start) };
 }
 
 /** Every class from `from` to `to` inclusive, in time order. */
 export function classOccurrences(from: DateKey, to: DateKey): ClassOccurrence[] {
   const list: ClassOccurrence[] = [];
   for (let date = from; date <= to; date = addDays(date, 1)) {
-    const day = WEEKDAYS[weekday(date)];
-    for (const slot of timetable.sessions.filter((s) => s.day === day).sort((a, b) => a.start.localeCompare(b.start))) {
-      list.push(occurrence(date, slot));
-    }
+    for (const slot of classesOn(date)) list.push({ date, slot, startsAt: londonToUtc(date, slot.start) });
   }
   return list;
 }

@@ -16,15 +16,17 @@ import {
   type OneToOneOption,
 } from "@/lib/booking-options";
 import { availabilityWording } from "@/content/coaching";
+import type { ScheduleChange } from "@/content/types";
 import { classSpacesKey, formatSpaces, type ClassSpaces } from "@/lib/class-spaces";
 import { describePreferences, initialFormState, type BookingField, type FieldErrors, type FormState } from "@/lib/booking-request";
 import { emailError, messageError, nameError, phoneError } from "@/lib/form-validation";
-import { formatLongDate, formatShortDate, fromDateKey, toDateKey, weekdayIndex, type DateKey } from "@/lib/availability/dates";
+import { formatLongDate, formatShortDate, fromDateKey, toDateKey, type DateKey } from "@/lib/availability/dates";
 import { classAvailability } from "@/lib/availability/timetable";
 import type { ClassPlaces } from "@/lib/class-spaces";
 import type { AvailabilityWindow } from "@/lib/availability/types";
 import type { PublishedClass } from "@/lib/class-sessions";
-import { addMinutes, formatTime } from "@/lib/schedule";
+import { classesOnDate } from "@/lib/class-dates";
+import { addMinutes, classLabel, formatTime } from "@/lib/schedule";
 import { cn } from "@/lib/cn";
 import {
   ActionBar,
@@ -62,6 +64,8 @@ interface BookingWizardProps {
   initialService?: BookableService;
   /** Confirmed weekly classes (request mode); empty → preferred days/times. */
   classes: PublishedClass[];
+  /** Dated calendars that replace the weekly classes for a period (e.g. December 2026). */
+  classChanges?: ScheduleChange[];
   /** Shown once a class date is chosen, like Alex's own class listing. */
   classInfo: ClassInfo;
   /** Places left per class date; null when they can't be read (no counts are shown then). */
@@ -81,8 +85,6 @@ export interface ClassInfo {
 /** Each step's #hash in the address bar, so browser Back moves between steps. */
 const STEP_IDS = ["service", "when", "details"] as const;
 
-const WEEKDAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-
 type Details = { experience: string; name: string; email: string; phone: string; message: string };
 
 // The date is read on the client only, so prerendered HTML never holds a stale "today".
@@ -90,7 +92,7 @@ const subscribe = () => () => {};
 const getToday = () => toDateKey(new Date());
 const getServerToday = () => null;
 
-export function BookingWizard({ mode, initialService, classes, classInfo, spaces = null, optionPrices = {} }: BookingWizardProps) {
+export function BookingWizard({ mode, initialService, classes, classChanges = [], classInfo, spaces = null, optionPrices = {} }: BookingWizardProps) {
   const demo = mode === "demo";
   const initialStep = initialService ? 1 : 0;
   const [step, setStepState] = useState(initialStep);
@@ -160,13 +162,12 @@ export function BookingWizard({ mode, initialService, classes, classInfo, spaces
       ? loaded.window
       : null
     : usesSessions && today
-      ? classAvailability(classes, today, spaces)
+      ? classAvailability(classes, today, spaces, classChanges)
       : null;
   const chosenSlot = avail?.days.find((d) => d.date === date)?.slots.find((s) => s.id === slotId && s.available) ?? null;
-  const chosenClass =
-    usesSessions && date && chosenSlot
-      ? (classes.find((c) => c.start === chosenSlot.time && c.day === WEEKDAY_NAMES[weekdayIndex(date)]) ?? null)
-      : null;
+  // The class as it runs on that date: a moved class has its own day, time and label.
+  const datedClass = usesSessions && date && chosenSlot ? classesOnDate(date, classes, classChanges).find((c) => c.start === chosenSlot.time) : undefined;
+  const chosenClass = datedClass ? { ...datedClass, label: classLabel(datedClass) } : null;
 
   const done = demo ? demoDone : serverState.status === "success";
 

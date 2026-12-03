@@ -5,7 +5,7 @@ import { bookingMode, parseBookingUrl } from "@/lib/booking";
 import type { BookableService } from "@/lib/booking-options";
 import { groupClass } from "@/content/classes";
 import { getService } from "@/content/services";
-import { publishedClasses } from "@/lib/class-sessions";
+import { publishedClassChanges, publishedClasses } from "@/lib/class-sessions";
 import { bookingSpacesWindow, loadClassSpaces } from "@/lib/class-spaces-server";
 import type { OneToOneOption } from "@/lib/booking-options";
 import { publishable } from "@/lib/publish";
@@ -92,6 +92,7 @@ export function BookingPage({ title, initialService }: BookingPageProps) {
                   mode={mode}
                   initialService={initialService}
                   classes={publishedClasses()}
+                  classChanges={publishedClassChanges()}
                   classInfo={classInfo}
                   optionPrices={optionPrices}
                 />
@@ -140,6 +141,7 @@ async function WizardWithSpaces({
       mode="request"
       initialService={initialService}
       classes={publishedClasses()}
+      classChanges={publishedClassChanges()}
       classInfo={classInfo}
       spaces={spaces}
       optionPrices={optionPrices}

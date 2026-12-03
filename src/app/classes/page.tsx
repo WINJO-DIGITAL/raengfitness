@@ -10,6 +10,7 @@ import { StartTraining } from "@/components/ui/StartTraining";
 import { Section, SectionHeading } from "@/components/ui/Section";
 import { PageHeader } from "@/components/sections/PageHeader";
 import { Timetable } from "@/components/sections/Timetable";
+import { TimetableChanges } from "@/components/sections/TimetableChanges";
 import { PriceList } from "@/components/sections/PriceList";
 import { Location } from "@/components/sections/Location";
 import { CtaBand } from "@/components/sections/CtaBand";
@@ -75,6 +76,7 @@ export default function ClassesPage() {
         <div className="mt-10">
           <Timetable labelledBy="timetable-heading" />
         </div>
+        <TimetableChanges />
         {classes.prices.length > 0 ? (
           <div className="mt-12 max-w-md">
             <PriceList prices={classes.prices} />

@@ -1,3 +1,4 @@
+import type { ScheduleChange } from "@/content/types";
 import { supabaseConfig, type Env } from "./env";
 import {
   BOOKABLE_SERVICES,
@@ -16,6 +17,7 @@ import {
 import { emailError, isValidEmail, messageError, nameError, phoneError, singleLine } from "./form-validation";
 import { formatLongDate, fromDateKey, toDateKey, type DateKey } from "./availability/dates";
 import { isClassDate } from "./availability/timetable";
+import { findClassOn } from "./class-dates";
 import type { PublishedClass } from "./class-sessions";
 
 /**
@@ -95,11 +97,13 @@ export interface BookingParseOptions {
   now?: number;
   /** Confirmed classes offered for group classes; empty → preferences. */
   classes?: readonly PublishedClass[];
+  /** Dated calendars that replace the weekly classes for a period. */
+  changes?: readonly ScheduleChange[];
 }
 
 export function parseBookingRequest(
   source: FieldSource,
-  { now = Date.now(), classes = [] }: BookingParseOptions = {},
+  { now = Date.now(), classes = [], changes = [] }: BookingParseOptions = {},
 ): ParseResult<BookingRequest, BookingField> {
   if (isSpam(source, now)) return { kind: "spam" };
   if (text(source, "slot") !== "") return { kind: "demo" };
@@ -121,8 +125,8 @@ export function parseBookingRequest(
   if (service === "one-to-one" && !ONE_TO_ONE_OPTIONS.some((o) => o.value === option)) errors.option = "Choose a single session or the monthly package.";
   const usesSessions = service === "group-class" && classes.length > 0;
   if (usesSessions) {
-    const chosen = classes.find((c) => c.label === session);
-    if (!chosen || !isClassDate(classDate, chosen, toDateKey(new Date(now)))) errors.when = "Choose a class date and time.";
+    const chosen = findClassOn(classDate, session, classes, changes);
+    if (!chosen || !isClassDate(classDate, chosen, toDateKey(new Date(now)), changes)) errors.when = "Choose a class date and time.";
   } else if (days.length === 0) {
     errors.when = "Choose at least one day that suits you.";
   }
