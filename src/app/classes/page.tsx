@@ -4,6 +4,7 @@ import { onlineJoinEnabled } from "@/lib/membership-checkout";
 import { PayAsYouGo, PlanList, PlanTerms } from "@/components/memberships/PlanList";
 import { Faq } from "@/components/sections/Faq";
 import { ClassPicker, classesTitle } from "@/components/home/ClassPicker";
+import { TimetableChanges } from "@/components/sections/TimetableChanges";
 import { CancellationPolicy } from "@/components/memberships/CancellationPolicy";
 import { images } from "@/content/images";
 import { getPrimaryCtaFor } from "@/lib/booking";
@@ -52,6 +53,11 @@ export default function ClassesPage() {
         <div className="lg:grid lg:grid-cols-12 lg:gap-x-14">
           <SectionHeading id="timetable-heading" className="lg:col-span-5" eyebrow="Timetable" title={classesTitle()} />
           <ClassPicker className="mt-8 lg:col-span-7 lg:mt-0" location={false} button={false} />
+        </div>
+        <div className="mt-14 lg:grid lg:grid-cols-12 lg:gap-x-14">
+          <div className="lg:col-span-7 lg:col-start-6">
+            <TimetableChanges />
+          </div>
         </div>
       </Section>
 

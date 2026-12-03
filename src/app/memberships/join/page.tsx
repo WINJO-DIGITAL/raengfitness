@@ -3,7 +3,7 @@ import { site } from "@/content/site";
 import { getService } from "@/content/services";
 import { bookingMode } from "@/lib/booking";
 import { onlineJoinEnabled } from "@/lib/membership-checkout";
-import { publishedClasses } from "@/lib/class-sessions";
+import { publishedClassChanges, publishedClasses } from "@/lib/class-sessions";
 import { pageMetadata } from "@/lib/metadata";
 import { MembershipJoin } from "@/components/booking/MembershipJoin";
 import { InstagramFallback } from "@/components/booking/ui";
@@ -47,7 +47,7 @@ export default function JoinMembershipPage() {
                   Joining online needs JavaScript. You can also message Alex on Instagram ({site.social.instagram.handle}).
                 </p>
               </noscript>
-              <MembershipJoin mode={mode} classes={publishedClasses()} paygGbp={payg.amountGbp} />
+              <MembershipJoin mode={mode} classes={publishedClasses()} classChanges={publishedClassChanges()} paygGbp={payg.amountGbp} />
             </>
           ) : (
             <div className="max-w-2xl">

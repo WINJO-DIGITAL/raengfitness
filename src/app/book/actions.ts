@@ -14,7 +14,7 @@ import {
   type BookingRequest,
   type FormState,
 } from "@/lib/booking-request";
-import { publishedClasses } from "@/lib/class-sessions";
+import { publishedClassChanges, publishedClassOn, publishedClasses } from "@/lib/class-sessions";
 import { fullClasses, fullKey } from "@/lib/class-capacity";
 import { londonToday } from "@/lib/coach/time";
 import { deliverRequest } from "@/lib/deliver-request";
@@ -49,7 +49,7 @@ export async function submitBookingRequest(
     };
   }
 
-  const parsed = parseBookingRequest(formData, { classes: publishedClasses() });
+  const parsed = parseBookingRequest(formData, { classes: publishedClasses(), changes: publishedClassChanges() });
   if (parsed.kind === "demo") {
     return { status: "error", message: "Demonstration times can't be booked.", errors: {} };
   }
@@ -63,7 +63,7 @@ export async function submitBookingRequest(
 
   const { data } = parsed;
   // Never trust the calendar: a class that is full or cancelled can't be requested.
-  const slot = publishedClasses().find((c) => c.label === data.session);
+  const slot = data.classDate ? publishedClassOn(data.classDate, data.session) : undefined;
   if (data.service === "group-class" && data.classDate && slot) {
     const full = await fullClasses(londonToday());
     if (full.known && full.keys.includes(fullKey(slot.id, data.classDate))) {
@@ -158,7 +158,7 @@ function requestDetails(data: BookingRequest): Record<string, string> {
     ...(data.option ? { option: labelFor(ONE_TO_ONE_OPTIONS, data.option) } : {}),
     waiver: `Agreed to the participation and risk terms (version ${data.waiver.version}) at ${data.waiver.at}`,
   };
-  const slot = publishedClasses().find((c) => c.label === data.session);
+  const slot = data.classDate ? publishedClassOn(data.classDate, data.session) : undefined;
   if (data.session && data.classDate && slot) {
     details.classDate = data.classDate;
     details.classSlot = slot.id;

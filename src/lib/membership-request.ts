@@ -3,7 +3,9 @@ import { describeClass, describePlan, isSpam, submissionId, text, type FieldErro
 import { emailError, messageError, nameError, phoneError, singleLine } from "./form-validation";
 import { toDateKey, type DateKey } from "./availability/dates";
 import { isClassDate } from "./availability/timetable";
+import { findClassOn } from "./class-dates";
 import type { PublishedClass } from "./class-sessions";
+import type { ScheduleChange } from "@/content/types";
 import { membershipPlans, type MembershipPlan } from "../content/memberships";
 import { classWaiver } from "../content/policy";
 
@@ -37,6 +39,8 @@ export interface MembershipParseOptions {
   now?: number;
   /** Confirmed classes a first class can be chosen from. */
   classes?: readonly PublishedClass[];
+  /** Dated calendars that replace the weekly classes for a period. */
+  changes?: readonly ScheduleChange[];
 }
 
 /** The service name stored on the request and shown in Alex's inbox. */
@@ -44,7 +48,7 @@ export const MEMBERSHIP_SERVICE = "Membership";
 
 export function parseMembershipRequest(
   source: FieldSource,
-  { now = Date.now(), classes = [] }: MembershipParseOptions = {},
+  { now = Date.now(), classes = [], changes = [] }: MembershipParseOptions = {},
 ): ParseResult<MembershipRequest, MembershipField> {
   if (isSpam(source, now)) return { kind: "spam" };
 
@@ -61,8 +65,8 @@ export function parseMembershipRequest(
   if (!plan) errors.plan = "Choose a membership plan.";
   // The first class is optional, but if one is sent it must be a real upcoming class.
   if (session || classDate) {
-    const chosen = classes.find((c) => c.label === session);
-    if (!chosen || !isClassDate(classDate, chosen, toDateKey(new Date(now)))) errors.when = "Choose a class date and time, or book your first class later.";
+    const chosen = findClassOn(classDate, session, classes, changes);
+    if (!chosen || !isClassDate(classDate, chosen, toDateKey(new Date(now)), changes)) errors.when = "Choose a class date and time, or book your first class later.";
   }
   if (!BOOKING_EXPERIENCE.some((o) => o.value === experience)) errors.experience = "Choose the option that best describes you.";
   const fieldErrors = { name: nameError(name), email: emailError(email), phone: phoneError(phone, true), message: messageError(message) };

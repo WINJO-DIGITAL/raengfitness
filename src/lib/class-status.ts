@@ -1,15 +1,7 @@
-import { addDays, weekdayIndex, type DateKey } from "./availability/dates";
+import type { ScheduleChange } from "@/content/types";
+import { addDays, type DateKey } from "./availability/dates";
 import { CLASS_WINDOW_DAYS } from "./availability/timetable";
-
-const WEEKDAYS = [
-  "Monday",
-  "Tuesday",
-  "Wednesday",
-  "Thursday",
-  "Friday",
-  "Saturday",
-  "Sunday",
-];
+import { classesOnDate } from "./class-dates";
 
 /** A timetable class: its id, the weekday ("Monday") and the start ("18:30"). */
 export interface StatusClass {
@@ -46,14 +38,14 @@ export function classStatuses(
   today: DateKey,
   full: ReadonlySet<string>,
   cancelled: ReadonlySet<string>,
+  changes: readonly ScheduleChange[] = [],
 ): Map<string, ClassStatus> {
   const open: ClassRedirect[] = [];
   const firstDateFull = new Map<string, boolean>();
   for (let i = 1; i <= CLASS_WINDOW_DAYS; i++) {
     const date = addDays(today, i);
-    const day = WEEKDAYS[weekdayIndex(date)];
-    for (const c of classes) {
-      if (c.day !== day || cancelled.has(`${c.id}|${date}`)) continue;
+    for (const c of classesOnDate(date, classes, changes)) {
+      if (cancelled.has(`${c.id}|${date}`)) continue;
       const isFull = full.has(`${c.id}|${date}`);
       if (!firstDateFull.has(c.id)) firstDateFull.set(c.id, isFull);
       if (!isFull) open.push({ id: c.id, date, day: c.day, start: c.start });

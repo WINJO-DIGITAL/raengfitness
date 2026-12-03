@@ -52,7 +52,8 @@ async function toDetails(page: Page, url: string, nth: number, name: string, ema
   await returning(page.request, email, name);
   await page.goto(url);
   await expect(page.getByRole("heading", { name: "Choose a class" })).toBeVisible();
-  const days = classAvailability(timetable.sessions, toDateKey(new Date())).days;
+  // The calendar as the booking page reads it (December 2026 moves and cancels some Saturdays).
+  const days = classAvailability(timetable.sessions, toDateKey(new Date()), new Set(), new Set(), timetable.changes).days;
   const day = days.filter((d) => d.date >= addDays(toDateKey(new Date()), 3))[nth];
   // The calendar opens on the first class date's month.
   if (day.date.slice(0, 7) !== days[0].date.slice(0, 7)) await page.getByRole("button", { name: "Next month" }).click();
@@ -129,7 +130,8 @@ test.describe("booking a group class and paying online", () => {
   test("the class screen shows the price and what a membership would save before you continue", async ({ page }) => {
     await page.goto(`${PAY}/book/group-class`);
     await expect(page.getByRole("heading", { name: "Choose a class" })).toBeVisible();
-    const days = classAvailability(timetable.sessions, toDateKey(new Date())).days;
+    // The calendar as the booking page reads it (December 2026 moves and cancels some Saturdays).
+  const days = classAvailability(timetable.sessions, toDateKey(new Date()), new Set(), new Set(), timetable.changes).days;
     const day = days.filter((d) => d.date >= addDays(toDateKey(new Date()), 3))[0];
     if (day.date.slice(0, 7) !== days[0].date.slice(0, 7)) await page.getByRole("button", { name: "Next month" }).click();
     await page.locator("label").filter({ has: page.getByLabel(`${formatLongDate(day.date)}, available`) }).click();

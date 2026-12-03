@@ -5,7 +5,7 @@ import type { BookableService, OneToOneOption } from "@/lib/booking-options";
 import { groupClass, onlineClassBooking } from "@/content/classes";
 import { onlineJoinEnabled } from "@/lib/membership-checkout";
 import { getService } from "@/content/services";
-import { publishedClasses } from "@/lib/class-sessions";
+import { publishedClassChanges, publishedClasses } from "@/lib/class-sessions";
 import { isPublishable, publishable } from "@/lib/publish";
 import { firstClassFree } from "@/content/offers";
 import { formatGbp } from "@/lib/schedule";
@@ -95,7 +95,7 @@ export function BookingPage({ title, initialService }: BookingPageProps) {
                   Booking needs JavaScript. You can also message Alex on Instagram ({site.social.instagram.handle}).
                 </p>
               </noscript>
-              <BookingWizard mode={mode} initialService={initialService} classes={publishedClasses()} classInfo={classInfo} pay={pay} optionPrices={optionPrices} />
+              <BookingWizard mode={mode} initialService={initialService} classes={publishedClasses()} classChanges={publishedClassChanges()} classInfo={classInfo} pay={pay} optionPrices={optionPrices} />
             </>
           ) : (
             <div className="max-w-2xl">

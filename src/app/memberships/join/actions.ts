@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { bookingMode } from "@/lib/booking";
 import { BOOKING_EXPERIENCE, labelFor } from "@/lib/booking-options";
 import { describePlan, isBookingFormEnabled, type FormState } from "@/lib/booking-request";
-import { publishedClasses } from "@/lib/class-sessions";
+import { publishedClassChanges, publishedClassOn, publishedClasses } from "@/lib/class-sessions";
 import { fullClasses, fullKey } from "@/lib/class-capacity";
 import { londonToday } from "@/lib/coach/time";
 import { deliverRequest } from "@/lib/deliver-request";
@@ -36,7 +36,7 @@ export async function submitMembershipRequest(
     };
   }
 
-  const parsed = parseMembershipRequest(formData, { classes: publishedClasses() });
+  const parsed = parseMembershipRequest(formData, { classes: publishedClasses(), changes: publishedClassChanges() });
   if (parsed.kind === "spam" || parsed.kind === "demo") {
     // Never pretend a request was sent; a real person can simply resend.
     return { status: "error", message: "We couldn't send your request. Please wait a few seconds and send it again.", errors: {} };
@@ -47,7 +47,7 @@ export async function submitMembershipRequest(
 
   const { data } = parsed;
   // Never trust the calendar: a first class that is full or cancelled can't be requested.
-  const slot = publishedClasses().find((c) => c.label === data.session);
+  const slot = data.classDate ? publishedClassOn(data.classDate, data.session) : undefined;
   if (data.classDate && slot) {
     const full = await fullClasses(londonToday());
     const key = fullKey(slot.id, data.classDate);

@@ -3,7 +3,8 @@ import { arriveEarlyNote, onlineClassBooking } from "@/content/classes";
 import { getService } from "@/content/services";
 import { site } from "@/content/site";
 import { bookingDeliveryConfig } from "./booking-request";
-import { publishedClasses, type PublishedClass } from "./class-sessions";
+import { classWithIdOn } from "./class-dates";
+import { publishedClassChanges, publishedClasses, type PublishedClass } from "./class-sessions";
 import { inList, insert, rpc, select, update, type Db, type DbError } from "./coach/db";
 import { formatLongDate, londonToUtc, toLondon, formatClock, type DateKey } from "./coach/time";
 import type { Env } from "./env";
@@ -179,7 +180,7 @@ export async function placeWhen(db: Db, attendanceId: string, classes: Published
   const ses = await select<{ slot: string; class_date: string; starts_at: string }>(db, "akb_class_sessions", [["select", "slot,class_date,starts_at"], ["id", `eq.${sessionId}`]]);
   const s = ses.ok ? ses.data[0] : undefined;
   if (!s) return null;
-  const cls = classes.find((c) => c.id === s.slot);
+  const cls = classWithIdOn(s.class_date, s.slot, classes, publishedClassChanges());
   if (cls) return classWhen(s.class_date, cls);
   const { date, time } = toLondon(s.starts_at);
   return `${formatLongDate(date)}, ${formatClock(time)}`;
@@ -310,7 +311,7 @@ export async function bookingByToken(db: Db, token: string, classes: PublishedCl
     { p_token_hash: await sha256Hex(token) },
   );
   if (!r.ok || !r.data) return null;
-  const cls = classes.find((c) => c.id === r.data!.slot);
+  const cls = classWithIdOn(r.data!.class_date, r.data!.slot, classes, publishedClassChanges());
   const { date, time } = toLondon(r.data.starts_at);
   return {
     status: r.data.status,

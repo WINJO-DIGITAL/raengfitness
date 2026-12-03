@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { isBookingFormEnabled, isSpam, text, type FormState } from "@/lib/booking-request";
 
 import { isClassDate } from "@/lib/availability/timetable";
-import { publishedClasses } from "@/lib/class-sessions";
+import { publishedClassChanges, publishedClassWithIdOn } from "@/lib/class-sessions";
 import { coachDb } from "@/lib/coach/db";
 import { londonToday } from "@/lib/coach/time";
 import { emailError, nameError, phoneError, singleLine } from "@/lib/form-validation";
@@ -24,9 +24,9 @@ export async function joinWaitlistAction(_previous: FormState<WaitlistField>, fo
   const db = coachDb();
   if (!isBookingFormEnabled() || !db) return { status: "error", message: "The waitlist isn't available online right now. Please message Alex on Instagram.", errors: {} };
   if (isSpam(formData)) return { status: "error", message: "Please wait a few seconds and try again.", errors: {} };
-  const slot = publishedClasses().find((c) => c.id === text(formData, "class"));
   const date = text(formData, "date");
-  if (!slot || !isClassDate(date, slot, londonToday())) return { status: "error", message: WAITLIST_MESSAGES.class_not_found, errors: {} };
+  const slot = publishedClassWithIdOn(date, text(formData, "class"));
+  if (!slot || !isClassDate(date, slot, londonToday(), publishedClassChanges())) return { status: "error", message: WAITLIST_MESSAGES.class_not_found, errors: {} };
 
   const name = singleLine(text(formData, "name"));
   const email = singleLine(text(formData, "email")).toLowerCase();

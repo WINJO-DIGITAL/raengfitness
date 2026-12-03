@@ -8,14 +8,16 @@ import { submitMembershipRequest } from "@/app/memberships/join/actions";
 import { BOOKING_EXPERIENCE } from "@/lib/booking-options";
 import { initialFormState, type FieldErrors, type FormState } from "@/lib/booking-request";
 import { emailError, messageError, nameError, phoneError } from "@/lib/form-validation";
-import { formatLongDate, formatShortDate, fromDateKey, toDateKey, weekdayIndex, type DateKey } from "@/lib/availability/dates";
+import { formatLongDate, formatShortDate, fromDateKey, toDateKey, type DateKey } from "@/lib/availability/dates";
+import { classesOnDate } from "@/lib/class-dates";
+import type { ScheduleChange } from "@/content/types";
 import { classAvailability } from "@/lib/availability/timetable";
 import type { PublishedClass } from "@/lib/class-sessions";
 import { useChosenPlan } from "@/lib/chosen-plan";
 import { useSignedInDetails } from "@/lib/signed-in-details";
 import { formatPenceShort, planFigures } from "@/lib/membership";
 import type { MembershipField } from "@/lib/membership-request";
-import { formatTime } from "@/lib/schedule";
+import { classLabel, formatTime } from "@/lib/schedule";
 import { BILLING_WEEKS, membershipPlans } from "@/content/memberships";
 import { classWaiver, membershipKeyTerms } from "@/content/policy";
 import { cn } from "@/lib/cn";
@@ -41,6 +43,8 @@ interface MembershipJoinProps {
   mode: "demo" | "request" | "pay";
   /** Confirmed weekly classes the first class can be chosen from. */
   classes: PublishedClass[];
+  /** Dated calendars that replace the weekly classes for a period. */
+  classChanges?: ScheduleChange[];
   /** Pay-as-you-go class price, for the saving on each plan. */
   paygGbp: number;
 }
@@ -55,8 +59,6 @@ const STEPS = [
 ];
 /** Which step to send the visitor back to for each answer the server questions. */
 const FIELD_STEP: Record<MembershipField, number> = { plan: 0, when: 1, experience: 2, name: 2, email: 2, phone: 2, message: 2, agree: 3, waiver: 3 };
-const WEEKDAY_NAMES = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
-
 type Details = { experience: string; name: string; email: string; phone: string; message: string };
 
 // Today is read on the client only, so prerendered HTML never holds a stale date.
@@ -72,7 +74,7 @@ const getServerToday = () => null;
  * the first class is booked then) or, where online payment isn't set up,
  * send a request that Alex confirms ("request").
  */
-export function MembershipJoin({ mode, classes, paygGbp }: MembershipJoinProps) {
+export function MembershipJoin({ mode, classes, classChanges = [], paygGbp }: MembershipJoinProps) {
   const demo = mode === "demo";
   const pay = mode === "pay";
   const router = useRouter();
@@ -126,9 +128,10 @@ export function MembershipJoin({ mode, classes, paygGbp }: MembershipJoinProps) 
   const [date, setDate] = useState<DateKey | null>(null);
   const [slotId, setSlotId] = useState<string | null>(null);
   const [later, setLater] = useState(false);
-  const avail = today && classes.length > 0 ? classAvailability(classes, today, new Set(full.full), new Set(full.cancelled)) : null;
+  const avail = today && classes.length > 0 ? classAvailability(classes, today, new Set(full.full), new Set(full.cancelled), classChanges) : null;
   const chosenSlot = avail?.days.find((d) => d.date === date)?.slots.find((s) => s.id === slotId && s.available) ?? null;
-  const chosenClass = date && chosenSlot ? (classes.find((c) => c.start === chosenSlot.time && c.day === WEEKDAY_NAMES[weekdayIndex(date)]) ?? null) : null;
+  const datedClass = date && chosenSlot ? classesOnDate(date, classes, classChanges).find((c) => c.start === chosenSlot.time) : undefined;
+  const chosenClass = datedClass ? { ...datedClass, label: classLabel(datedClass) } : null;
   const firstClassText = chosenClass && date ? `${formatShortDate(date)} · ${formatTime(chosenClass.start)}` : later ? "Book later" : "";
 
   // Details and agreement

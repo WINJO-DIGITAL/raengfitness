@@ -8,7 +8,7 @@ import { isClassDate } from "@/lib/availability/timetable";
 import { classWhen, notifyClassBookings, placeWhen } from "@/lib/class-checkout";
 import { MEMBERS_VIEW_PATH } from "@/lib/members-app";
 import { memberBookingEmail } from "@/lib/member-booking-email";
-import { publishedClasses } from "@/lib/class-sessions";
+import { publishedClassChanges, publishedClassWithIdOn, publishedClasses } from "@/lib/class-sessions";
 import { coachDb, isUuid, type Db } from "@/lib/coach/db";
 import { formatLongDate, londonToday, londonToUtc, type DateKey } from "@/lib/coach/time";
 import { emailError, singleLine } from "@/lib/form-validation";
@@ -177,9 +177,9 @@ const minute = () => new Date().toISOString().slice(0, 16);
  */
 export async function bookClass(formData: FormData): Promise<void> {
   const member = await requireMember();
-  const slot = publishedClasses().find((c) => c.id === text(formData, "slot"));
   const date = text(formData, "date");
-  if (!slot || !isClassDate(date, slot, londonToday())) redirect(`${back(formData)}?error=not_found`);
+  const slot = publishedClassWithIdOn(date, text(formData, "slot"));
+  if (!slot || !isClassDate(date, slot, londonToday(), publishedClassChanges())) redirect(`${back(formData)}?error=not_found`);
   const result = await bookWithCredit(member.db, {
     clientId: member.clientId,
     slot: slot.id,
@@ -262,10 +262,10 @@ export async function cancelClass(formData: FormData): Promise<void> {
  */
 export async function bookClassWithCredit(formData: FormData): Promise<void> {
   const member = await requireMember();
-  const slot = publishedClasses().find((c) => c.id === text(formData, "slot"));
   const date = text(formData, "date");
+  const slot = publishedClassWithIdOn(date, text(formData, "slot"));
   const credit = text(formData, "credit");
-  if (!slot || !isClassDate(date, slot, londonToday()) || !isUuid(credit)) redirect(`${back(formData)}?error=not_found`);
+  if (!slot || !isClassDate(date, slot, londonToday(), publishedClassChanges()) || !isUuid(credit)) redirect(`${back(formData)}?error=not_found`);
   const result = await bookWithClassCredit(member.db, {
     clientId: member.clientId,
     creditId: credit,
@@ -333,9 +333,9 @@ export async function updateRenewalCard(): Promise<void> {
 /** Joins the waitlist of a full class, as themselves (owner, 2026-11-04). */
 export async function joinWaitlist(formData: FormData): Promise<void> {
   const member = await requireMember();
-  const slot = publishedClasses().find((c) => c.id === text(formData, "slot"));
   const date = text(formData, "date");
-  if (!slot || !isClassDate(date, slot, londonToday())) redirect(`${back(formData)}?error=not_found`);
+  const slot = publishedClassWithIdOn(date, text(formData, "slot"));
+  if (!slot || !isClassDate(date, slot, londonToday(), publishedClassChanges())) redirect(`${back(formData)}?error=not_found`);
   const result = await joinWaitlistAsMember(member.db, member.clientId, slot.id, date);
   if (!result.ok) {
     const reason = waitlistReason(result.error);

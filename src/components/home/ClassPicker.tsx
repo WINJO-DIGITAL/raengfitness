@@ -1,4 +1,5 @@
 import { firstClassFree } from "@/content/offers";
+import { publishedClassChanges } from "@/lib/class-sessions";
 import { timetable } from "@/content/classes";
 import { faq } from "@/content/faq";
 import { firstClassSteps } from "@/content/home";
@@ -39,6 +40,7 @@ export function ClassPicker({ className, location = true, button = true }: { cla
     <div className={className}>
       <ClassWeek
         classes={classes}
+        changes={publishedClassChanges()}
         facts={[price ? `£${price.amountGbp} a class` : null, minutes ? `${minutes} minutes` : null, "All levels"].filter((f): f is string => Boolean(f))}
         bookHref={cta.href}
         bookLabel={cta.kind === "booking" ? "View classes and book" : cta.label}

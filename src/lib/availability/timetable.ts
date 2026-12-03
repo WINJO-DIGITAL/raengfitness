@@ -1,5 +1,6 @@
-import type { ClassSession, TimeOfDay, Weekday } from "@/content/types";
-import { addDays, fromDateKey, toDateKey, weekdayIndex, type DateKey } from "./dates";
+import type { ClassSession, ScheduleChange, TimeOfDay } from "@/content/types";
+import { classesOnDate } from "../class-dates";
+import { addDays, fromDateKey, toDateKey, type DateKey } from "./dates";
 import type { AvailabilityWindow, DayAvailability } from "./types";
 
 /**
@@ -9,8 +10,6 @@ import type { AvailabilityWindow, DayAvailability } from "./types";
  */
 
 export const CLASS_WINDOW_DAYS = 28;
-
-const WEEKDAYS: Weekday[] = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 
 /** Only the fields the browser needs (`id`, the timetable slot, to mark full classes). */
 export type ClassSlot = Pick<ClassSession, "day" | "start"> & { id?: string };
@@ -25,9 +24,8 @@ export function classSlotId(date: DateKey, time: TimeOfDay): string {
  * that time. Its `id` ("mon-evening") is what class sizes, places left and the
  * waitlist are keyed by. Null when there's no such class.
  */
-export function classForSlot<T extends ClassSlot>(classes: readonly T[], slotId: string, date: DateKey): T | null {
-  const day = WEEKDAYS[weekdayIndex(date)];
-  return classes.find((c) => classSlotId(date, c.start) === slotId && c.day === day) ?? null;
+export function classForSlot<T extends ClassSlot>(classes: readonly T[], slotId: string, date: DateKey, changes: readonly ScheduleChange[] = []): T | null {
+  return classesOnDate(date, classes, changes).find((c) => classSlotId(date, c.start) === slotId) ?? null;
 }
 
 /**
@@ -35,23 +33,32 @@ export function classForSlot<T extends ClassSlot>(classes: readonly T[], slotId:
  * (lib/class-capacity.ts); they show as fully booked and can't be chosen.
  * `cancelled`: classes Alex cancelled; they aren't offered at all.
  */
-export function classAvailability(sessions: readonly ClassSlot[], today: DateKey, full: ReadonlySet<string> = new Set(), cancelled: ReadonlySet<string> = new Set()): AvailabilityWindow {
+export function classAvailability(
+  sessions: readonly ClassSlot[],
+  today: DateKey,
+  full: ReadonlySet<string> = new Set(),
+  cancelled: ReadonlySet<string> = new Set(),
+  changes: readonly ScheduleChange[] = [],
+): AvailabilityWindow {
   const from = today;
   const to = addDays(today, CLASS_WINDOW_DAYS);
   const days: DayAvailability[] = [];
   for (let i = 0; i <= CLASS_WINDOW_DAYS; i++) {
     const date = addDays(today, i);
-    const day = WEEKDAYS[weekdayIndex(date)];
-    const todays = sessions.filter((s) => s.day === day && !(s.id && cancelled.has(`${s.id}|${date}`))).sort((a, b) => a.start.localeCompare(b.start));
+    const todays = classesOnDate(date, sessions, changes).filter((s) => !(s.id && cancelled.has(`${s.id}|${date}`)));
     if (todays.length === 0) continue;
     days.push({ date, slots: todays.map((s) => ({ id: classSlotId(date, s.start), time: s.start, available: !(s.id && full.has(`${s.id}|${date}`)) })) });
   }
   return { source: "live", from, to, days };
 }
 
-/** Server check: is `date` a real class day for `session` within the booking window (with a day's slack for time zones)? */
-export function isClassDate(date: string, session: ClassSlot, today: DateKey): boolean {
+/**
+ * Server check: does `session` (a timetable class, by its id) run on `date`
+ * within the booking window (with a day's slack for time zones)? A class the
+ * calendar moves counts on its new date only.
+ */
+export function isClassDate(date: string, session: ClassSlot, today: DateKey, changes: readonly ScheduleChange[] = []): boolean {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || toDateKey(fromDateKey(date)) !== date) return false;
   if (date < addDays(today, 0) || date > addDays(today, CLASS_WINDOW_DAYS + 1)) return false;
-  return WEEKDAYS[weekdayIndex(date)] === session.day;
+  return classesOnDate(date, [session], changes).length > 0;
 }
