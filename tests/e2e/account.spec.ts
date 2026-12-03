@@ -674,6 +674,8 @@ test.describe("member accounts", () => {
 
     /** The card for that Monday, on whichever week tab holds it. */
     const card = async (state: string) => {
+      // The week tabs only appear once the page has hydrated (WeekTabs): wait for them before counting.
+      await expect(page.getByRole("tablist", { name: "Week" })).toBeVisible();
       const tabs = page.getByRole("tab");
       for (let i = 0; i < (await tabs.count()); i++) {
         await tabs.nth(i).click();
