@@ -20,7 +20,7 @@ Live on raengfitness.co.uk: Stripe card payments, saved-card renewals, Direct De
 - [x] Members move their next renewal up to 14 days later, once every 3 months, from Plan → Manage, and can put it back; emails to the member and Alex; shown on the coach membership page. Unit tests on the real migrations, e2e
 
 ### To do
-- [ ] **P1** Owner/Alex: confirm the limits (14 days, every 3 months; suggested, not yet confirmed by Alex)
+- [x] **P1** Limits: 14 days, every 3 months (project owner, 2026-12-28: follow the industry; no shared rule found, so kept)
 - [ ] **P1** Apply `20261229000000_akb_move_renewal.sql` to the live database, then deploy (DEPLOYMENT.md)
 - [ ] **P2** Add moving the payment date to the published membership terms (wording needs the owner's say-so)
 
