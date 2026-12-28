@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { BILLING_WEEKS } from "@/content/memberships";
 import { AccountUnavailable } from "@/components/members/Cards";
+import { memberSwitchInfo } from "@/lib/membership-switch";
 import { MembersShell } from "@/components/members/MembersShell";
 import { Confirmation } from "@/components/ui/Confirmation";
 import { LiveStatus } from "@/components/ui/LiveStatus";
@@ -39,6 +40,9 @@ export default async function AccountDirectDebitPage({ searchParams }: { searchP
 
   const tries = Math.min(Math.max(Number(typeof params.n === "string" ? params.n : 0) || 0, 0), MAX_TRIES);
   const set = d.dd.status === "active" && d.dd.method === "bacs";
+  // The amount that will be collected: the new plan's, if they've switched.
+  const switching = await memberSwitchInfo(d.member.db, d.member.clientId);
+  const next = switching.ok ? switching.data.next : null;
   const waiting = !set && tries < MAX_TRIES;
   const renews = m.status === "active" && m.renews_on ? formatLongDate(m.renews_on as DateKey) : null;
 
@@ -54,8 +58,8 @@ export default async function AccountDirectDebitPage({ searchParams }: { searchP
           title="Direct Debit set up."
           lede="Your membership now continues by Direct Debit. We'll email you a confirmation."
           details={[
-            ["Plan", m.plan_name],
-            ["Payment", `${formatPenceShort(m.price_pence)} every ${BILLING_WEEKS} weeks`],
+            ["Plan", next ? `${next.plan_name} from your next period` : m.plan_name],
+            ["Payment", `${formatPenceShort(next?.price_pence ?? m.price_pence)} every ${BILLING_WEEKS} weeks`],
             ["How", "Direct Debit"],
             ...(renews ? ([["Next payment", `Collected a few days before ${renews}`]] as [string, string][]) : []),
           ]}

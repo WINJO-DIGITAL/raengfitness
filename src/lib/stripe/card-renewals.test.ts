@@ -4,6 +4,7 @@ import { addDays, londonToday } from "../coach/time";
 import { testDb } from "../coach/test-support";
 import { notifyNewMembers, sendRenewalLinks, startCheckout } from "../membership-checkout";
 import type { MembershipRequest } from "../membership-request";
+import { switchOwnPlan } from "../membership-switch";
 import { collectDirectDebits, notifyDirectDebitFailures, notifyRenewalPayments, sendRenewalReminders, startCardUpdate, startDirectDebitSetup } from "./direct-debit";
 import { reconcileOpenLinks } from "./sync";
 import { deliverStripeEvent, stripeStandIn, testStripe } from "./test-support";
@@ -165,6 +166,26 @@ describe("renewing", () => {
     const before = s.emails.length;
     await notifyRenewalPayments(db, env, s.fetchImpl);
     expect(s.emails.length).toBe(before);
+  });
+
+  it("after switching plan, the reminder, the charge and the receipt are all the new plan's (owner, 2026-12-28)", async () => {
+    const s = services();
+    const m = await joined(s, "starter", 4000);
+    await dueIn(m, 5);
+    expect(await switchOwnPlan(db, m.client, "regular")).toMatchObject({ ok: true, data: { starts_on: addDays(londonToday(), 5) } });
+    await sendRenewalReminders(db, stripe, londonToday(), env, s.fetchImpl);
+    const reminder = s.emails.find((e) => e.to[0] === m.email && e.subject.startsWith("Your RAENG membership renews on"));
+    expect(reminder?.text).toContain("Your Regular membership renews");
+    expect(reminder?.text).toContain("£65 will be charged");
+
+    await dueIn(m, 0);
+    await collectDirectDebits(db, stripe, londonToday(), s.fetchImpl);
+    const calls = await intentCalls(s, m);
+    expect(calls.map((c) => c.form.get("amount"))).toEqual(["6500"]);
+    await notifyRenewalPayments(db, env, s.fetchImpl);
+    const receipt = s.emails.find((e) => e.to[0] === m.email && e.subject === "Your RAENG membership has renewed");
+    expect(receipt?.text).toContain("£65");
+    expect(receipt?.text).toContain("Your 8 credits are ready");
   });
 
   it("a collection whose webhook never arrived is found by the daily reconcile", async () => {

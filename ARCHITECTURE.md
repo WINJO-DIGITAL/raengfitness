@@ -261,6 +261,7 @@ Rule: a page or email says "paid", "booked" or "confirmed" only once the databas
 | Renewal payment failed / membership paused | Plan page (change card) | Member "Your RAENG membership payment didn't go through" (says when the next try is, and to change the card) or "…is paused"; Alex when paused (`notifyDirectDebitFailures`) |
 | Renewal by pay link (members with no saved card) | Account page | "Your RAENG … membership has renewed" with the Stripe link, which also saves the card |
 | Member cancels membership (`/account/plan`) | Toast | Member "Your RAENG membership is cancelled" + Alex |
+| Member switches plan, or undoes it (`/account/plan`) | Toast | Member "You're switching to …" / "You're staying on …" + Alex "Plan change booked" / "Plan change cancelled" |
 | Coach pauses, resumes or cancels a membership | Coach toast | Member "Your RAENG membership is paused" / "…is back on" / "…is cancelled" (`membershipStatusAction`; says what happens to credits already given, promises no refund) |
 | Coach records a payment (cash or bank transfer) | Coach page "Payment recorded" | Client "We've received your payment: £X" (`recordPaymentAction`; once per recorded payment; none if the client has no email) |
 | Card link made in the coach portal, paid | `/pay/done?link=…`: waiting → "Payment received" / closed / not found | Customer "We've received your payment" + Alex, once per payment (`notifyChargePayments`, marked by a `receipt_sent` event) |
@@ -286,6 +287,10 @@ Like Spotify: the membership's first 4 weeks are paid on Stripe's page, which ke
 - `akb_class_waitlist` (RLS on, no policies, service-role functions only): join only when full, offers = free places in order, 24-hour offers, max 30 waiting; refreshed by `afterPlacesChange` (cancellations, removals, size changes) and the daily crons, which email offers (`src/lib/waitlist.ts`). `/book/waitlist` is a private route (robots-disallowed).
 - Class size order: date's own > slot (`akb_settings` key `class_capacity:<slot>`) > all-classes size; `classForSlot` maps calendar slots to classes.
 - `akb_adjust_period_credits` backs the coach credit adjuster; coach notes use the attendance notes field. UI: `components/coach/DetailsPanel.tsx`, `CreditStepper.tsx`.
+
+## Switching plan (2026-12-28)
+- The choice waits in `next_plan`, `next_plan_name`, `next_price_pence` and `next_credits` on the membership (all four or none). `akb_membership_ensure_periods`, the one place renewals are created, moves the membership onto it just before making the next period, so the charge, credits and card or Direct Debit collection follow. Renewal reminders and Direct Debit set-up state the new price. A trigger drops the choice when the membership is cancelled.
+- A Direct Debit period is set up 6 days early: a switch after that starts with the period after, and the page says the date. Rules are in `20261228000000_akb_switch_plan.sql`; `src/lib/membership-switch.ts` wraps them (price and credits come from content, never the form); actions `switchPlan` / `undoSwitchPlan`. Until the migration is applied the Plan page keeps its old "Change plan" link.
 
 ## Member pause (2026-11-04)
 - A pause leaves the membership `active` and moves `next_period_on` on by one `period_days`; `pause_from` / `pause_until` record it. The daily renewals, Direct Debit and card collections and renewal reminders all follow `next_period_on`, so they simply wait. Rules are written in `20261122000000_akb_member_pause.sql` (`akb_member_pause_info`, `akb_member_pause`, `akb_member_pause_undo`); `src/lib/membership-pause.ts` wraps them; actions `pauseMembership` / `endPause` in `src/app/account/actions.ts`. The booking view shows pause days as "Paused".

@@ -27,6 +27,10 @@ export interface Membership {
   status: MembershipStatus;
   cancelled_on: string | null;
   notes: string;
+  /** The plan the member has switched to from the next period (migration 20261228000000); null or missing otherwise. */
+  next_plan_name?: string | null;
+  next_price_pence?: number | null;
+  next_credits?: number | null;
 }
 
 export interface MembershipPeriod {
