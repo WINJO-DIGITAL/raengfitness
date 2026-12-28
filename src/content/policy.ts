@@ -88,6 +88,7 @@ export function membershipKeyTerms(plan: { priceGbp: number; credits: number }, 
  * Membership terms in Alex's mockup wording (via the owner, 2026-10-29), shown
  * on /memberships. His "Membership cancellation" block was placeholder text, so
  * the owner wrote how it works (2026-10-30): `membershipCancellation` below.
+ * Switching plan and moving the payment date: wording approved by the owner (2026-12-28).
  */
 export const membershipTermsAlex = {
   title: "Membership terms",
@@ -97,7 +98,9 @@ export const membershipTermsAlex = {
     { title: "Four-week renewal", body: "Memberships renew automatically every four weeks, with a new allocation of class credits." },
     { title: "Unused credits", body: "Unused credits expire at the end of your four-week membership period and do not roll over." },
     { title: "Cancellations", body: "Cancel a class at least 24 hours before the session to have your credit returned. Late cancellations and missed classes forfeit the credit." },
-    { title: "Pausing", body: "You can pause your membership from your account once, for one four-week period, and once every six months. The pause starts when your current period ends: you keep the credits you have until then, nothing is refunded, and nothing is taken for the paused period. Ask before your next period is set up, a few days before it starts." },
+    { title: "Pausing", body: "You can pause your membership from your account once, for one four-week period, and once every six months. The pause starts when your current period ends: you keep the credits you have until then, nothing is refunded, and nothing is taken for the paused period. Ask before your next period is set up, a few days before it starts. You can't pause while a moved payment date is still to come, or move your payment date while a pause is booked or running." },
+    { title: "Switching plan", body: "You can switch to another membership plan from your account at any time while your membership is active. Your new plan, price and class credits start with your next four-week period that hasn't been set up yet, and nothing is taken on the day you switch. You keep your current credits until the end of their period. You can change your mind until the new period is set up. If your next period has already been set up, which is about six days before it starts for Direct Debit, the change applies to the one after." },
+    { title: "Moving your payment date", body: "You can move your next renewal up to 14 days later from your account, once every three months. Your payment and new credits move with it, your price stays the same, and every four weeks after that is counted from the new date. Your current credits still expire at the end of their period, so you won't have any between then and your new date. If you pay by Direct Debit, payment is collected a few days before the date you choose. You can put the date back from your account until your original renewal date, or until about a week before it if you pay by Direct Debit. If your next period has already been set up, which is about six days before it starts for Direct Debit, the change applies to the one after." },
   ],
 } as const;
 
