@@ -41,6 +41,8 @@ import { requireMember } from "@/lib/member-session";
 import { sendNotice } from "@/lib/notices";
 import { refundSentence, refundSentenceForAlex } from "@/lib/class-refunds";
 import { pauseErrorCode, pauseOwnMembership, undoOwnPause } from "@/lib/membership-pause";
+import { memberSwitchInfo, switchErrorCode, switchOwnPlan, undoOwnSwitch } from "@/lib/membership-switch";
+import { formatPenceShort } from "@/lib/membership";
 import { afterPlacesChange, joinWaitlistAsMember, leaveWaitlistAsMember, waitlistReason } from "@/lib/waitlist";
 import { DONE } from "./data";
 import { sendEmailWithRetry } from "@/lib/send-email";
@@ -317,7 +319,9 @@ export async function updateRenewalCard(): Promise<void> {
   const member = await requireMember();
   const stripe = stripeConfig();
   const overview = await memberOverview(member.db, member.clientId);
-  const price = overview.ok ? overview.data.membership?.price_pence : undefined;
+  // Stripe's page states the amount they agree to: the new plan's, if they've switched.
+  const switching = await memberSwitchInfo(member.db, member.clientId);
+  const price = (switching.ok ? switching.data.next?.price_pence : undefined) ?? (overview.ok ? overview.data.membership?.price_pence : undefined);
   if (!stripe || !overview.ok || !overview.data.client.email || !price) redirect(`${ACCOUNT_PATH}/plan?error=card_unavailable`);
   const result = await startCardUpdate(
     member.db,
@@ -439,6 +443,68 @@ export async function endPause(): Promise<void> {
     }
   });
   redirect(`${ACCOUNT_PATH}/plan?done=${began ? "pause_ended" : "pause_undone"}`);
+}
+
+/**
+ * The member switches plan (owner, 2026-12-28; the rules are in migration
+ * 20261228000000): the new plan, price and credits start with their next
+ * period, and nothing is taken today. Member and Alex are told.
+ */
+export async function switchPlan(formData: FormData): Promise<void> {
+  const member = await requireMember();
+  const result = await switchOwnPlan(member.db, member.clientId, text(formData, "plan"));
+  if (!result.ok) redirect(`${ACCOUNT_PATH}/plan?error=${switchErrorCode(result.error)}`);
+  const s = result.data;
+  after(async () => {
+    try {
+      const who = await whoIs(member);
+      if (who) {
+        const when = formatLongDate(s.starts_on as DateKey);
+        const terms = `${formatPenceShort(s.price_pence)} every 4 weeks with ${s.credits} class credits`;
+        await sendNotice({
+          label: "membership-switch",
+          key: `membership-switch/${member.clientId}/${s.plan_name}/${minute()}`,
+          customer: {
+            email: who.email,
+            subject: `You're switching to ${s.plan_name}`,
+            text: `Your RAENG membership changes from ${s.from_name} to ${s.plan_name} on ${when}. From then it's ${terms}, until you cancel. Nothing extra is taken today, and the credits you have now work until the end of their period. Changed your mind? Undo it from your account, ideally a week or more before then.`,
+          },
+          alex: { subject: `Plan change booked: ${who.name}`, text: `${who.name} (${who.email}) is switching from ${s.from_name} to ${s.plan_name} on ${when}: ${terms}. Nothing for you to do.` },
+        });
+      }
+    } catch {
+      console.error("Plan switch emails failed");
+    }
+  });
+  redirect(`${ACCOUNT_PATH}/plan?done=plan_switched`);
+}
+
+/** The member undoes a plan switch that hasn't started. */
+export async function undoSwitchPlan(): Promise<void> {
+  const member = await requireMember();
+  const result = await undoOwnSwitch(member.db, member.clientId);
+  if (!result.ok) redirect(`${ACCOUNT_PATH}/plan?error=${switchErrorCode(result.error)}`);
+  const s = result.data;
+  after(async () => {
+    try {
+      const who = await whoIs(member);
+      if (who) {
+        await sendNotice({
+          label: "membership-switch-undo",
+          key: `membership-switch-undo/${member.clientId}/${minute()}`,
+          customer: {
+            email: who.email,
+            subject: `You're staying on ${s.plan_name}`,
+            text: `Your plan change is cancelled. You're staying on ${s.plan_name} at ${formatPenceShort(s.price_pence)} every 4 weeks, and it renews on ${formatLongDate(s.renews_on as DateKey)}.`,
+          },
+          alex: { subject: `Plan change cancelled: ${who.name}`, text: `${who.name} (${who.email}) cancelled their plan change and is staying on ${s.plan_name}.` },
+        });
+      }
+    } catch {
+      console.error("Plan switch emails failed");
+    }
+  });
+  redirect(`${ACCOUNT_PATH}/plan?done=plan_switch_undone`);
 }
 
 /** The member cancels their own membership: nothing more is taken; credits already given stay until the period ends. */

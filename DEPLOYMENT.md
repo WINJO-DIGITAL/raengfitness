@@ -165,6 +165,11 @@ Owner's decisions (2026-10-27): group classes are booked and paid instantly (1:1
 
 How it behaves: the last step says "Pay £12" (price from `content/services.ts` on the server) and opens Stripe's page; the place counts towards the class's capacity for 15 minutes. Paid in time → confirmed, Alex is emailed ("nothing to confirm") and the booker gets the private link. A payment that arrives after the hold ran out confirms the place if there's still room; otherwise the payment is recorded, the booking is marked `needs_attention` and Alex is emailed to sort it out (refunds stay with Alex). A charge still unpaid a day after its hold is cancelled by the daily renewal job (`akb_release_class_holds`). Booking with a membership plan chosen on the plan list stays a request.
 
+### Switching plan (2026-12-28, not applied yet)
+
+1. **Apply `supabase/migrations/20261228000000_akb_switch_plan.sql`** (with the owner's go-ahead) **before** deploying: four empty columns, one constraint and one trigger on `akb_memberships`, four new functions, two replaced (`akb_membership_ensure_periods`, `akb_renewal_reminders_due`). No rows changed; safe to run again. Check: `select has_function_privilege('anon','public.akb_member_switch_plan(uuid,text,text,integer,integer)','execute')` is false.
+2. No new settings.
+
 ### Refunds when a paid class is cancelled in time (2026-11-05, live)
 
 Alex's rule (2026-11-05): 24 hours' notice is the rule for every cancellation, and a paid class cancelled in time is refunded in full (it used to give a class credit).

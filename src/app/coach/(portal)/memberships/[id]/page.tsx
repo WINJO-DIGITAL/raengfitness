@@ -87,6 +87,7 @@ async function MembershipView({ params, searchParams }: { params: PageProps<"/co
             items={[
               ["Started", formatDate(m.start_on)],
               ...(m.status === "active" ? ([["Next renewal", formatDate(m.next_period_on)]] as [string, string][]) : []),
+              ...(m.next_plan_name && m.next_price_pence ? ([["Switching to", `${m.next_plan_name} on ${formatDate(m.next_period_on)}: ${formatPence(m.next_price_pence)}, ${m.next_credits} credits`]] as [string, string][]) : []),
               ...(m.cancelled_on ? ([["Cancelled", formatDate(m.cancelled_on)]] as [string, string][]) : []),
               ...(m.notes ? ([["Notes", <span key="n" className="whitespace-pre-line">{m.notes}</span>]] as [string, React.ReactNode][]) : []),
             ]}

@@ -573,6 +573,48 @@ test.describe("member accounts", () => {
     await expect.poll(async () => (await emailsTo(request, email)).some((e) => e.payload.subject === "Your RAENG membership is back on")).toBe(true);
   });
 
+  test("a member switches plan from their next period, and can undo it (owner, 2026-12-28)", async ({ page, request }) => {
+    const email = `switch-${Date.now()}@example.com`;
+    const [client] = await sql(request, "insert into akb_clients (full_name, email, status) values ($1, $2, 'active') returning id", ["Member Tester", email]);
+    await sql(request, "select akb_start_membership($1, 'starter', 'Starter', 4000, 4, akb_london_today())", [client.id]);
+    const row = async () => (await sql(request, "select plan, price_pence, credits, next_plan, next_price_pence, next_credits from akb_memberships where client_id = $1", [client.id]))[0];
+    await askForLink(page, email);
+    await page.goto(PROD + linkPath((await emailsTo(request, email))[0]));
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page).toHaveURL(/\/account$/);
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto(`${PROD}/account/plan`);
+
+    // What happens and when is said before they tap; their own plan isn't offered.
+    await page.locator("summary", { hasText: "Switch plan" }).click();
+    await expect(page.getByText(/Your new plan starts on .+ Nothing is taken today/)).toBeVisible();
+    await expect(page.getByText("£65 every 4 weeks · 8 credits")).toBeVisible();
+    await expect(page.getByRole("button", { name: "Switch to Starter" })).toHaveCount(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await page.screenshot({ path: test.info().outputPath("plan-switch-options.png"), fullPage: true });
+    await page.getByRole("button", { name: "Switch to Regular" }).click();
+
+    // Booked: still on Starter with its credits, nothing charged.
+    await expect(page.getByRole("status")).toContainText("Your new plan is booked.");
+    const booked = page.getByRole("region", { name: /^Regular from / });
+    await expect(booked).toContainText("£65 every 4 weeks with 8 credits");
+    await expect(page.getByRole("heading", { level: 2, name: "Starter", exact: true })).toBeVisible();
+    await expect(page.getByText("8 on renewal")).toBeVisible();
+    expect(await row()).toEqual({ plan: "starter", price_pence: 4000, credits: 4, next_plan: "regular", next_price_pence: 6500, next_credits: 8 });
+    expect(await sql(request, "select amount_pence from akb_charges where client_id = $1", [client.id])).toEqual([{ amount_pence: 4000 }]);
+    await page.screenshot({ path: test.info().outputPath("plan-switch-booked.png"), fullPage: true });
+    await expect.poll(async () => (await emailsTo(request, email)).find((e) => e.payload.subject === "You're switching to Regular")?.payload.text ?? "").toContain("£65 every 4 weeks with 8 class credits");
+    await expect.poll(async () => (await emailsTo(request, "alex-e2e@example.com")).some((e) => e.payload.subject === "Plan change booked: Member Tester" && e.payload.text.includes(email))).toBe(true);
+
+    // Changed their mind.
+    await booked.getByRole("button", { name: "Stay on Starter" }).click();
+    await expect(page.getByRole("status")).toContainText("You're staying on your current plan.");
+    expect(await row()).toMatchObject({ plan: "starter", next_plan: null, next_price_pence: null });
+    await expect(page.locator("summary", { hasText: "Switch plan" })).toBeVisible();
+    await expect.poll(async () => (await emailsTo(request, email)).some((e) => e.payload.subject === "You're staying on Starter")).toBe(true);
+  });
+
   test("a member pauses their membership: once, for one period, from the end of this one (owner, 2026-11-04)", async ({ page, request }) => {
     const email = `pause-${Date.now()}@example.com`;
     await seedMember(request, email);

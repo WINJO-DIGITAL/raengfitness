@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { membershipPlans } from "@/content/memberships";
 import { site } from "@/content/site";
 import { addDays, formatLongDate, type DateKey } from "@/lib/availability/dates";
 import { formatDayMonth } from "@/lib/coach/time";
@@ -9,8 +10,9 @@ import { periodProgress } from "@/lib/member-view";
 import { AccountUnavailable, ClassCredits, PayAsYouGo, PaymentDue } from "@/components/members/Cards";
 import { PlanCoaching } from "@/components/members/CoachingCards";
 import { MembersShell } from "@/components/members/MembersShell";
-import { cancelMembership, endPause, pauseMembership, restartMembership } from "../actions";
+import { cancelMembership, endPause, pauseMembership, restartMembership, switchPlan, undoSwitchPlan } from "../actions";
 import { memberPauseInfo } from "@/lib/membership-pause";
+import { memberSwitchInfo } from "@/lib/membership-switch";
 import { canRestartMembership } from "@/lib/stripe/direct-debit";
 import { loadMembers } from "../data";
 import { PendingButton } from "@/components/ui/PendingButton";
@@ -30,7 +32,8 @@ export const metadata: Metadata = pageMetadata({
  * where to change plan or ask about it. Memberships renew by saved card
  * (the first payment keeps it; changed here), or by Direct Debit once offered, and the member can cancel at any time:
  * nothing more is taken and the credits already given stay until the period
- * ends (owner, 2026-10-30). Pausing (once, for one period) is from here too; changing plan stays with Alex.
+ * ends (owner, 2026-10-30). Pausing (once, for one period) is from here too, and so is
+ * switching plan from the next period (owner, 2026-12-28).
  * Pay-as-you-go customers see their plan instead.
  */
 export default async function AccountPlanPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -43,6 +46,11 @@ export default async function AccountPlanPage({ searchParams }: { searchParams: 
   // A pause (owner, 2026-11-04): once, for one period, starting when this period ends; once every 6 months.
   const pauseRes = m?.status === "active" ? await memberPauseInfo(d.member.db, d.member.clientId) : null;
   const pause = pauseRes?.ok ? pauseRes.data : null;
+  // Switching plan (owner, 2026-12-28): from the next period. If it can't be read, the row links to the plans as before.
+  const switchRes = m?.status === "active" ? await memberSwitchInfo(d.member.db, d.member.clientId) : null;
+  const switching = switchRes?.ok && switchRes.data.can_switch && switchRes.data.starts_on ? switchRes.data : null;
+  const next = switching?.next ?? null;
+  const switchOn = switching?.starts_on ? formatLongDate(switching.starts_on as DateKey) : "";
   const renewsOn = o.period ? formatLongDate(addDays(o.period.end as DateKey, 1)) : null;
   const howPaid =
     d.dd.status === "active" && d.dd.method === "card"
@@ -113,7 +121,7 @@ export default async function AccountPlanPage({ searchParams }: { searchParams: 
               [
                 ["Credits used", o.period ? `${o.period.used} of ${o.period.credits}` : "No period yet"],
                 ["Next renewal", m.status === "active" && m.renews_on ? formatLongDate(m.renews_on as DateKey) : "None"],
-                ["New credits", m.status === "active" ? `${m.credits} on renewal` : "None"],
+                ["New credits", m.status === "active" ? `${next?.credits ?? m.credits} on renewal` : "None"],
                 ["Signed in as", o.client.email || o.client.name],
               ] as const
             ).map(([k, v]) => (
@@ -123,6 +131,23 @@ export default async function AccountPlanPage({ searchParams }: { searchParams: 
               </div>
             ))}
           </dl>
+
+          {next ? (
+            <section aria-labelledby="switch-heading" className="rounded-3xl bg-white p-5.5">
+              <p className="members-eyebrow">Plan change booked</p>
+              <h2 id="switch-heading" className="mt-1 text-2xl font-extrabold tracking-[-0.02em]">
+                {`${next.plan_name} from ${switchOn}`}
+              </h2>
+              <p className="mt-1 text-ink">
+                {`It's then ${formatPenceShort(next.price_pence)} every 4 weeks with ${next.credits} credits. Until then you're on ${m.plan_name}, and the credits you have now work until the end of their period.`}
+              </p>
+              <form action={undoSwitchPlan}>
+                <PendingButton pendingLabel="Working…" className="members-btn members-btn-solid mt-4 w-full sm:w-auto">
+                  Stay on {m.plan_name}
+                </PendingButton>
+              </form>
+            </section>
+          ) : null}
 
           {pause && pause.state !== "none" && pause.pause_from && pause.pause_until ? (
             <section aria-labelledby="pause-heading" className="rounded-3xl bg-white p-5.5">
@@ -175,15 +200,44 @@ export default async function AccountPlanPage({ searchParams }: { searchParams: 
           Manage
         </h2>
         <ul className="border-t border-line">
-          <li className="flex items-center justify-between gap-3 border-b border-line py-3">
-            <div className="flex min-w-0 flex-col">
-              <span className="font-semibold">{m ? "Change plan" : "Join a membership"}</span>
-              <span className="text-sm text-ink">See all memberships</span>
-            </div>
-            <Link href="/memberships" className="members-link">
-              View<span className="sr-only"> memberships</span>
-            </Link>
-          </li>
+          {m && switching && !next ? (
+            <li className="border-b border-line">
+              <details>
+                <summary className="min-h-11 cursor-pointer py-3 font-semibold">Switch plan</summary>
+                <p className="text-sm text-ink">
+                  Your new plan starts on {switchOn}, and its price is taken the same way as now from then on. Nothing is taken today, and the credits you have now work until the end of their period.
+                </p>
+                <ul className="mt-3 flex flex-col gap-3 pb-4">
+                  {membershipPlans
+                    .filter((p) => p.id !== switching.plan)
+                    .map((p) => (
+                      <li key={p.id} className="rounded-3xl bg-white p-5">
+                        <h3 className="text-xl font-extrabold tracking-[-0.02em]">{p.name}</h3>
+                        <p className="mt-1 text-ink">
+                          £{p.priceGbp} every 4 weeks · {p.credits} credits
+                        </p>
+                        <form action={switchPlan}>
+                          <input type="hidden" name="plan" value={p.id} />
+                          <PendingButton pendingLabel="Switching…" className="members-btn mt-4 w-full sm:w-auto">
+                            Switch to {p.name}
+                          </PendingButton>
+                        </form>
+                      </li>
+                    ))}
+                </ul>
+              </details>
+            </li>
+          ) : next ? null : (
+            <li className="flex items-center justify-between gap-3 border-b border-line py-3">
+              <div className="flex min-w-0 flex-col">
+                <span className="font-semibold">{m ? "Change plan" : "Join a membership"}</span>
+                <span className="text-sm text-ink">See all memberships</span>
+              </div>
+              <Link href="/memberships" className="members-link">
+                View<span className="sr-only"> memberships</span>
+              </Link>
+            </li>
+          )}
           <li className="flex flex-col gap-1 border-b border-line py-3">
             <span className="font-semibold">{m ? "Questions" : "Change your details or questions"}</span>
             <span className="text-sm text-ink">Email or call Alex</span>

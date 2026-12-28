@@ -270,6 +270,9 @@ const EVENT_LABEL: Record<string, string> = {
   scheduled: "Back to scheduled",
   sold: "Package sold",
   charged: "Subscription charged",
+  plan_switch_booked: "Plan change booked",
+  plan_switch_undone: "Plan change cancelled",
+  plan_switched: "Plan changed",
 };
 
 function ActivityList({ events }: { events: ActivityEvent[] }) {

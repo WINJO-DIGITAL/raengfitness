@@ -18,14 +18,17 @@ export async function notifyDirectDebitSetUp(db: Db, clientId: string, setupId: 
   const people = await select<{ email: string; full_name: string }>(db, "akb_clients", [["select", "email,full_name"], ["id", `eq.${clientId}`]]);
   const person = people.ok ? people.data[0] : undefined;
   if (!person) return;
-  const memberships = await select<{ plan_name: string; price_pence: number; next_period_on: string; status: string }>(db, "akb_memberships", [
-    ["select", "plan_name,price_pence,next_period_on,status"],
+  // Every column, so a database without the plan switch columns (20261228000000) still answers.
+  const memberships = await select<{ plan_name: string; price_pence: number; next_period_on: string; status: string; next_plan_name?: string | null; next_price_pence?: number | null }>(db, "akb_memberships", [
+    ["select", "*"],
     ["client_id", `eq.${clientId}`],
     ["status", "in.(active,paused)"],
     ["order", "created_at.desc"],
     ["limit", "1"],
   ]);
-  const m = memberships.ok ? memberships.data[0] : undefined;
+  const row = memberships.ok ? memberships.data[0] : undefined;
+  // A member who has switched plan is told the amount that will be collected: the new plan's.
+  const m = row ? { ...row, plan_name: row.next_plan_name ?? row.plan_name, price_pence: row.next_price_pence ?? row.price_pence } : undefined;
   const what = m ? `${formatPenceShort(m.price_pence)} every ${BILLING_WEEKS} weeks for your ${m.plan_name} membership` : `your membership payments every ${BILLING_WEEKS} weeks`;
   const next = m?.status === "active" && m.next_period_on ? ` Your next payment is collected a few days before ${formatDate(m.next_period_on as DateKey)}.` : "";
   await sendNotice(

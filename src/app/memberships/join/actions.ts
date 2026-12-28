@@ -72,7 +72,7 @@ export async function submitMembershipRequest(
       redirect(checkout.url);
     }
     if (checkout.reason === "already_member") {
-      return { status: "error", message: "You're already a member. Sign in to your account to book classes, or message Alex to change plan.", errors: { email: "This email already has a membership." } };
+      return { status: "error", message: "You're already a member. Sign in to your account to book classes, or to switch plan from the Plan page.", errors: { email: "This email already has a membership." } };
     }
     if (checkout.reason === "membership_running") {
       return {
