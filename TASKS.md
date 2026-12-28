@@ -20,7 +20,8 @@ Live on raengfitness.co.uk: Stripe card payments, saved-card renewals, Direct De
 - [x] Members switch plan from Plan → Manage, from their next period, and can undo it; emails to the member and Alex; shown on the coach membership page. Unit tests on the real migrations, e2e
 
 ### To do
-- [ ] **P1** Apply `20261228000000_akb_switch_plan.sql` to the live database, then deploy (DEPLOYMENT.md)
+- [x] **P1** Apply `20261228000000_akb_switch_plan.sql` to the live database (owner, 2026-12-28)
+- [ ] **P1** Deploy switching plan: merge to `main` (needs the owner's go-ahead)
 - [ ] **P2** Add switching plan to the published membership terms (wording needs the owner's say-so)
 
 ## First class free (2026-11-05)
