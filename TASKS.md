@@ -14,6 +14,17 @@ Live on raengfitness.co.uk: Stripe card payments, saved-card renewals, Direct De
 - Older unticked lines below are historic; the ones above are what matters.
 
 
+## Moving the payment date (2026-12-28)
+
+### Done
+- [x] Members move their next renewal up to 14 days later, once every 3 months, from Plan → Manage, and can put it back; emails to the member and Alex; shown on the coach membership page. Unit tests on the real migrations, e2e
+
+### To do
+- [x] **P1** Limits: 14 days, every 3 months (project owner, 2026-12-28: follow the industry; no shared rule found, so kept)
+- [x] **P1** Apply `20261229000000_akb_move_renewal.sql` to the live database (owner, 2026-12-28)
+- [ ] **P1** Deploy it: merge to `main` (needs the owner's go-ahead)
+- [ ] **P2** Add moving the payment date to the published membership terms (wording needs the owner's say-so)
+
 ## Switching plan (2026-12-28)
 
 ### Done
@@ -21,7 +32,7 @@ Live on raengfitness.co.uk: Stripe card payments, saved-card renewals, Direct De
 
 ### To do
 - [x] **P1** Apply `20261228000000_akb_switch_plan.sql` to the live database (owner, 2026-12-28)
-- [ ] **P1** Deploy switching plan: merge to `main` (needs the owner's go-ahead)
+- [x] **P1** Deploy switching plan (live 2026-12-28, pull request #36)
 - [ ] **P2** Add switching plan to the published membership terms (wording needs the owner's say-so)
 
 ## First class free (2026-11-05)

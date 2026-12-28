@@ -40,6 +40,7 @@ import { deviceLabel, labelSession } from "@/lib/member-settings";
 import { requireMember } from "@/lib/member-session";
 import { sendNotice } from "@/lib/notices";
 import { refundSentence, refundSentenceForAlex } from "@/lib/class-refunds";
+import { moveErrorCode, moveOwnRenewal, undoOwnMove } from "@/lib/membership-move";
 import { pauseErrorCode, pauseOwnMembership, undoOwnPause } from "@/lib/membership-pause";
 import { memberSwitchInfo, switchErrorCode, switchOwnPlan, undoOwnSwitch } from "@/lib/membership-switch";
 import { formatPenceShort } from "@/lib/membership";
@@ -505,6 +506,64 @@ export async function undoSwitchPlan(): Promise<void> {
     }
   });
   redirect(`${ACCOUNT_PATH}/plan?done=plan_switch_undone`);
+}
+
+/**
+ * The member moves their payment date (owner, 2026-12-28; the rules are in
+ * migration 20261229000000): the next renewal goes up to 14 days later, and
+ * every 4 weeks after is counted from it. Member and Alex are told.
+ */
+export async function movePaymentDate(formData: FormData): Promise<void> {
+  const member = await requireMember();
+  const result = await moveOwnRenewal(member.db, member.clientId, text(formData, "date"));
+  if (!result.ok) redirect(`${ACCOUNT_PATH}/plan?error=${moveErrorCode(result.error)}`);
+  const from = formatLongDate(result.data.moved_from as DateKey);
+  const to = formatLongDate(result.data.moved_to as DateKey);
+  const start = result.data.moved_to;
+  after(async () => {
+    try {
+      const who = await whoIs(member);
+      if (who) {
+        await sendNotice({
+          label: "payment-date-move",
+          key: `payment-date-move/${member.clientId}/${start}/${minute()}`,
+          customer: {
+            email: who.email,
+            subject: "Your RAENG payment date is moved",
+            text: `Your next renewal is now ${to} instead of ${from}, and every 4 weeks after that is counted from the new date. Your payment moves with it (a Direct Debit is collected a few days before). The price is the same and nothing is taken today. The credits you have still end when their period does, and your new ones start on ${to}. Changed your mind? You can put the date back from your account, ideally a week or more before ${from}.`,
+          },
+          alex: { subject: `Payment date moved: ${who.name}`, text: `${who.name} (${who.email}) moved their next renewal from ${from} to ${to}. Nothing for you to do.` },
+        });
+      }
+    } catch {
+      console.error("Payment date emails failed");
+    }
+  });
+  redirect(`${ACCOUNT_PATH}/plan?done=payment_date_moved`);
+}
+
+/** The member puts a moved payment date back. */
+export async function undoPaymentDate(): Promise<void> {
+  const member = await requireMember();
+  const result = await undoOwnMove(member.db, member.clientId);
+  if (!result.ok) redirect(`${ACCOUNT_PATH}/plan?error=${moveErrorCode(result.error)}`);
+  const renews = formatLongDate(result.data.renews_on as DateKey);
+  after(async () => {
+    try {
+      const who = await whoIs(member);
+      if (who) {
+        await sendNotice({
+          label: "payment-date-back",
+          key: `payment-date-back/${member.clientId}/${minute()}`,
+          customer: { email: who.email, subject: "Your RAENG payment date is back to what it was", text: `Your membership renews on ${renews} again, and every 4 weeks after that.` },
+          alex: { subject: `Payment date put back: ${who.name}`, text: `${who.name} (${who.email}) put their payment date back. Their membership renews on ${renews}.` },
+        });
+      }
+    } catch {
+      console.error("Payment date emails failed");
+    }
+  });
+  redirect(`${ACCOUNT_PATH}/plan?done=payment_date_back`);
 }
 
 /** The member cancels their own membership: nothing more is taken; credits already given stay until the period ends. */

@@ -615,6 +615,50 @@ test.describe("member accounts", () => {
     await expect.poll(async () => (await emailsTo(request, email)).some((e) => e.payload.subject === "You're staying on Starter")).toBe(true);
   });
 
+  test("a member moves their payment date up to 14 days later, and can put it back (owner, 2026-12-28)", async ({ page, request }) => {
+    const email = `move-${Date.now()}@example.com`;
+    const [client] = await sql(request, "insert into akb_clients (full_name, email, status) values ($1, $2, 'active') returning id", ["Member Tester", email]);
+    await sql(request, "select akb_start_membership($1, 'starter', 'Starter', 4000, 4, akb_london_today())", [client.id]);
+    const days = async () => (await sql(request, "select (next_period_on - start_on) as days from akb_memberships where client_id = $1", [client.id]))[0].days;
+    await askForLink(page, email);
+    await page.goto(PROD + linkPath((await emailsTo(request, email))[0]));
+    await page.getByRole("button", { name: "Sign in" }).click();
+    await expect(page).toHaveURL(/\/account$/);
+    await page.setViewportSize({ width: 320, height: 800 });
+    await page.goto(`${PROD}/account/plan`);
+
+    // The rules, and the days without credits, are said before they choose.
+    await page.locator("summary", { hasText: "Move my payment date" }).click();
+    await expect(page.getByText(/up to 14 days later, once every 3 months/)).toBeVisible();
+    await expect(page.getByText(/Your credits still end on .+ you won't have any between/)).toBeVisible();
+    const select = page.getByLabel(/^New renewal date/);
+    await expect(select.locator("option:not([disabled])")).toHaveCount(14);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await page.screenshot({ path: test.info().outputPath("move-date-options.png"), fullPage: true });
+    await select.selectOption({ index: 10 });
+    await page.getByRole("button", { name: "Move my payment date" }).click();
+
+    await expect(page.getByRole("status")).toContainText("Your payment date is moved.");
+    const moved = page.getByRole("region", { name: /^Renews on / });
+    await expect(moved).toContainText("Your payment moves to the new date");
+    expect(await days()).toBe(38);
+    expect(await sql(request, "select amount_pence from akb_charges where client_id = $1", [client.id])).toEqual([{ amount_pence: 4000 }]);
+    await expect(page.locator("summary", { hasText: "Pause my membership" })).toHaveCount(0);
+    await expect(page.getByText("so you can't pause until your next renewal")).toBeVisible();
+    expect((await new AxeBuilder({ page }).analyze()).violations).toEqual([]);
+    await page.screenshot({ path: test.info().outputPath("move-date-moved.png"), fullPage: true });
+    await expect.poll(async () => (await emailsTo(request, email)).find((e) => e.payload.subject === "Your RAENG payment date is moved")?.payload.text ?? "").toContain("nothing is taken today");
+    await expect.poll(async () => (await emailsTo(request, "alex-e2e@example.com")).some((e) => e.payload.subject === "Payment date moved: Member Tester" && e.payload.text.includes(email))).toBe(true);
+
+    // Changed their mind.
+    await moved.getByRole("button", { name: "Put the date back" }).click();
+    await expect(page.getByRole("status")).toContainText("Your payment date is back to what it was.");
+    expect(await days()).toBe(28);
+    await expect(page.locator("summary", { hasText: "Move my payment date" })).toBeVisible();
+    await expect.poll(async () => (await emailsTo(request, email)).some((e) => e.payload.subject === "Your RAENG payment date is back to what it was")).toBe(true);
+  });
+
   test("a member pauses their membership: once, for one period, from the end of this one (owner, 2026-11-04)", async ({ page, request }) => {
     const email = `pause-${Date.now()}@example.com`;
     await seedMember(request, email);

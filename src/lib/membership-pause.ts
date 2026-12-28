@@ -8,7 +8,7 @@ import { rpc, type Db, type DbError, type DbResult } from "./coach/db";
  */
 
 export type PauseState = "none" | "scheduled" | "paused";
-export type PauseBlock = "no_membership" | "pause_active" | "too_late" | "too_soon";
+export type PauseBlock = "no_membership" | "pause_active" | "too_late" | "too_soon" | "date_moved";
 
 export interface PauseInfo {
   state: PauseState;
@@ -40,7 +40,7 @@ export interface UndoResult {
 
 export const undoOwnPause = (db: Db, clientId: string): Promise<DbResult<UndoResult>> => rpc<UndoResult>(db, "akb_member_pause_undo", { p_client: clientId });
 
-const REASONS = new Set<string>(["no_membership", "pause_active", "pause_too_late", "pause_too_soon", "no_pause"]);
+const REASONS = new Set<string>(["no_membership", "pause_active", "pause_too_late", "pause_too_soon", "pause_date_moved", "no_pause"]);
 
 /** The ?error= code for a refusal, one of the account's messages. */
 export function pauseErrorCode(error: DbError): string {
