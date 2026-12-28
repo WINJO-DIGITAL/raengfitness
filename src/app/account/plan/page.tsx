@@ -10,9 +10,11 @@ import { periodProgress } from "@/lib/member-view";
 import { AccountUnavailable, ClassCredits, PayAsYouGo, PaymentDue } from "@/components/members/Cards";
 import { PlanCoaching } from "@/components/members/CoachingCards";
 import { MembersShell } from "@/components/members/MembersShell";
-import { cancelMembership, endPause, pauseMembership, restartMembership, switchPlan, undoSwitchPlan } from "../actions";
+import { cancelMembership, endPause, movePaymentDate, pauseMembership, restartMembership, switchPlan, undoPaymentDate, undoSwitchPlan } from "../actions";
+import { MOVE_EVERY_MONTHS, MOVE_MAX_DAYS, memberMoveInfo } from "@/lib/membership-move";
 import { memberPauseInfo } from "@/lib/membership-pause";
 import { memberSwitchInfo } from "@/lib/membership-switch";
+import { select } from "@/lib/coach/db";
 import { canRestartMembership } from "@/lib/stripe/direct-debit";
 import { loadMembers } from "../data";
 import { PendingButton } from "@/components/ui/PendingButton";
@@ -33,7 +35,7 @@ export const metadata: Metadata = pageMetadata({
  * (the first payment keeps it; changed here), or by Direct Debit once offered, and the member can cancel at any time:
  * nothing more is taken and the credits already given stay until the period
  * ends (owner, 2026-10-30). Pausing (once, for one period) is from here too, and so is
- * switching plan from the next period (owner, 2026-12-28).
+ * switching plan from the next period and moving the payment date (owner, 2026-12-28).
  * Pay-as-you-go customers see their plan instead.
  */
 export default async function AccountPlanPage({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {
@@ -51,7 +53,16 @@ export default async function AccountPlanPage({ searchParams }: { searchParams: 
   const switching = switchRes?.ok && switchRes.data.can_switch && switchRes.data.starts_on ? switchRes.data : null;
   const next = switching?.next ?? null;
   const switchOn = switching?.starts_on ? formatLongDate(switching.starts_on as DateKey) : "";
-  const renewsOn = o.period ? formatLongDate(addDays(o.period.end as DateKey, 1)) : null;
+  // Moving the payment date (owner, 2026-12-28): up to 14 days later, once every 3 months. Left out if it can't be read.
+  const moveRes = m?.status === "active" ? await memberMoveInfo(d.member.db, d.member.clientId) : null;
+  const move = moveRes?.ok ? moveRes.data : null;
+  const moveFrom = move?.can_move && move.renews_on ? (move.renews_on as DateKey) : null;
+  const byDirectDebit = d.dd.status === "active" && d.dd.method === "bacs";
+  // The date a restarted membership renews: its own, which may have been moved or paused.
+  const kept = restartable
+    ? await select<{ next_period_on: string }>(d.member.db, "akb_memberships", [["select", "next_period_on"], ["client_id", `eq.${d.member.clientId}`], ["status", "eq.cancelled"], ["order", "created_at.desc"], ["limit", "1"]])
+    : null;
+  const renewsOn = kept?.ok && kept.data[0] ? formatLongDate(kept.data[0].next_period_on as DateKey) : null;
   const howPaid =
     d.dd.status === "active" && d.dd.method === "card"
       ? `${formatPenceShort(m?.price_pence ?? 0)} will be charged to your ${d.dd.label || "card"} that day, and we'll email you 5 days before.`
@@ -149,6 +160,25 @@ export default async function AccountPlanPage({ searchParams }: { searchParams: 
             </section>
           ) : null}
 
+          {move?.state === "moved" && move.moved_from && move.moved_to ? (
+            <section aria-labelledby="move-heading" className="rounded-3xl bg-white p-5.5">
+              <p className="members-eyebrow">Payment date moved</p>
+              <h2 id="move-heading" className="mt-1 text-2xl font-extrabold tracking-[-0.02em]">
+                {`Renews on ${formatLongDate(move.moved_to as DateKey)}`}
+              </h2>
+              <p className="mt-1 text-ink">
+                {`It was ${formatLongDate(move.moved_from as DateKey)}. ${byDirectDebit ? "Your Direct Debit is collected a few days before the new date" : "Your payment moves to the new date"}, and every 4 weeks after that. Your new credits start then too.`}
+              </p>
+              {move.can_undo ? (
+                <form action={undoPaymentDate}>
+                  <PendingButton pendingLabel="Working…" className="members-btn members-btn-solid mt-4 w-full sm:w-auto">
+                    Put the date back
+                  </PendingButton>
+                </form>
+              ) : null}
+            </section>
+          ) : null}
+
           {pause && pause.state !== "none" && pause.pause_from && pause.pause_until ? (
             <section aria-labelledby="pause-heading" className="rounded-3xl bg-white p-5.5">
               <p className="members-eyebrow">{pause.state === "scheduled" ? "Pause booked" : "Paused"}</p>
@@ -238,6 +268,42 @@ export default async function AccountPlanPage({ searchParams }: { searchParams: 
               </Link>
             </li>
           )}
+          {moveFrom ? (
+            <li className="border-b border-line">
+              <details>
+                <summary className="min-h-11 cursor-pointer py-3 font-semibold">Move my payment date</summary>
+                <p className="text-sm text-ink">
+                  You can move your next renewal up to {MOVE_MAX_DAYS} days later, once every {MOVE_EVERY_MONTHS} months. {byDirectDebit ? "Your Direct Debit is collected a few days before the date you choose" : "Your payment moves with it"}, and every 4 weeks after that is counted from the new date. The price stays the same and nothing is taken today.
+                </p>
+                <p className="mt-2 text-sm text-ink">
+                  Your credits still end on {formatLongDate(addDays(moveFrom, -1))}, so you won&apos;t have any between then and the new date.
+                </p>
+                <form action={movePaymentDate} className="mt-3 flex flex-col gap-3 pb-4">
+                  <label htmlFor="move-date" className="font-semibold">
+                    New renewal date (now {formatLongDate(moveFrom)})
+                  </label>
+                  <select id="move-date" name="date" required defaultValue="" className="members-input">
+                    <option value="" disabled>
+                      Choose a date
+                    </option>
+                    {Array.from({ length: MOVE_MAX_DAYS }, (_, i) => addDays(moveFrom, i + 1)).map((day) => (
+                      <option key={day} value={day}>
+                        {formatLongDate(day)}
+                      </option>
+                    ))}
+                  </select>
+                  <PendingButton pendingLabel="Moving…" className="members-btn w-full sm:w-auto sm:self-start">
+                    Move my payment date
+                  </PendingButton>
+                </form>
+              </details>
+            </li>
+          ) : move?.reason === "too_soon" && move.next_allowed_on ? (
+            <li className="flex flex-col gap-1 border-b border-line py-3">
+              <span className="font-semibold">Move my payment date</span>
+              <span className="text-sm text-ink">You can do this once every {MOVE_EVERY_MONTHS} months. You can move it again from {formatLongDate(move.next_allowed_on as DateKey)}.</span>
+            </li>
+          ) : null}
           <li className="flex flex-col gap-1 border-b border-line py-3">
             <span className="font-semibold">{m ? "Questions" : "Change your details or questions"}</span>
             <span className="text-sm text-ink">Email or call Alex</span>
@@ -278,6 +344,8 @@ export default async function AccountPlanPage({ searchParams }: { searchParams: 
         </details>
       ) : pause?.reason === "too_soon" && pause.next_allowed_on ? (
         <p className="text-sm text-ink">A membership can be paused once every 6 months. You can pause again from {formatLongDate(pause.next_allowed_on as DateKey)}.</p>
+      ) : pause?.reason === "date_moved" ? (
+        <p className="text-sm text-ink">You&apos;ve moved your payment date, so you can&apos;t pause until your next renewal has gone through.</p>
       ) : pause?.reason === "too_late" ? (
         <p className="text-sm text-ink">The next period has already been set up, so it can&apos;t be paused. You can ask to pause the one after.</p>
       ) : null}

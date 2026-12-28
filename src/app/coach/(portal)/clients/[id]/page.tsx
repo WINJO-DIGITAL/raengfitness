@@ -273,6 +273,8 @@ const EVENT_LABEL: Record<string, string> = {
   plan_switch_booked: "Plan change booked",
   plan_switch_undone: "Plan change cancelled",
   plan_switched: "Plan changed",
+  renewal_moved: "Payment date moved",
+  renewal_move_undone: "Payment date put back",
 };
 
 function ActivityList({ events }: { events: ActivityEvent[] }) {

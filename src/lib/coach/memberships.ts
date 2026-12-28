@@ -31,6 +31,9 @@ export interface Membership {
   next_plan_name?: string | null;
   next_price_pence?: number | null;
   next_credits?: number | null;
+  /** The member moved this renewal (migration 20261229000000): from and to; null or missing otherwise. */
+  renewal_moved_from?: string | null;
+  renewal_moved_to?: string | null;
 }
 
 export interface MembershipPeriod {
