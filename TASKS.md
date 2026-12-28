@@ -21,7 +21,8 @@ Live on raengfitness.co.uk: Stripe card payments, saved-card renewals, Direct De
 
 ### To do
 - [x] **P1** Limits: 14 days, every 3 months (project owner, 2026-12-28: follow the industry; no shared rule found, so kept)
-- [ ] **P1** Apply `20261229000000_akb_move_renewal.sql` to the live database, then deploy (DEPLOYMENT.md)
+- [x] **P1** Apply `20261229000000_akb_move_renewal.sql` to the live database (owner, 2026-12-28)
+- [ ] **P1** Deploy it: merge to `main` (needs the owner's go-ahead)
 - [ ] **P2** Add moving the payment date to the published membership terms (wording needs the owner's say-so)
 
 ## Switching plan (2026-12-28)
