@@ -19,6 +19,7 @@ Live on raengfitness.co.uk: Stripe card payments, saved-card renewals, Direct De
 ### Done
 - [x] A 1:1 request for the monthly package now sets up the package and its fee when Alex confirms it (start day, 4 sessions, £130), and emails the person; it used to preselect a single £35 session. No migration needed
 - [x] Free guests: someone Alex trains for free is marked on their record, isn't counted or listed as a member, and is never charged for a class Alex adds them to
+- [x] The confirm form shows only the box for the option chosen (Alex took the group class and one-to-one boxes for required)
 
 ### To do
 - [x] **P1** Apply `20261230000000_akb_free_guest.sql` to the live database (2026-12-29, at the owner's request)

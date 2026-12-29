@@ -263,11 +263,12 @@ async function Decide({ request, today, known, possible }: { request: BookingReq
         <div className="lg:col-span-2">
           <h3 className="text-base font-bold">Confirm</h3>
           <div className="mt-4">
-            <ActionForm action={confirmRequestAction} label="Confirm request">
+            {/* Only the box for the chosen option shows; what's typed in the others is kept, and the server ignores it. */}
+            <ActionForm action={confirmRequestAction} label="Confirm request" className="group/decide">
               <input type="hidden" name="request" value={request.id} />
               <RadioGroup name="client" legend="Client record" options={clientOptions} defaultValue={known ? known.id : possible.length ? undefined : "new"} hint={possible.length ? "Check before choosing: a matching phone or name may still be someone else." : undefined} />
-              <fieldset className="grid grid-cols-1 gap-4 border border-line bg-white p-4 sm:grid-cols-3">
-                <legend className="px-1 text-sm font-semibold">New client details (used only for a new client)</legend>
+              <fieldset className="grid grid-cols-1 gap-4 border border-line bg-white p-4 sm:grid-cols-3 group-has-[[name=client][value=new]:not(:checked)]/decide:hidden">
+                <legend className="px-1 text-sm font-semibold">New client details</legend>
                 <Field name="full_name" label="Full name" defaultValue={request.name} maxLength={100} required />
                 <Field name="email" label="Email" type="email" defaultValue={request.email} />
                 <Field name="phone" label="Phone" type="tel" defaultValue={request.phone} />
@@ -283,7 +284,7 @@ async function Decide({ request, today, known, possible }: { request: BookingReq
                   { value: "none", label: "Nothing yet", hint: request.kind === "online" ? "Then set up their online coaching from their client record." : "Confirms the request and the client only." },
                 ]}
               />
-              <fieldset className="grid grid-cols-1 gap-4 border border-line bg-white p-4 sm:grid-cols-3">
+              <fieldset className="grid grid-cols-1 gap-4 border border-line bg-white p-4 sm:grid-cols-3 group-has-[[name=booking][value=class]:not(:checked)]/decide:hidden">
                 <legend className="px-1 text-sm font-semibold">Group class</legend>
                 <SelectField
                   name="class"
@@ -307,7 +308,7 @@ async function Decide({ request, today, known, possible }: { request: BookingReq
                   </div>
                 ) : null}
               </fieldset>
-              <fieldset className="grid grid-cols-1 gap-4 border border-line bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
+              <fieldset className="grid grid-cols-1 gap-4 border border-line bg-white p-4 sm:grid-cols-2 lg:grid-cols-4 group-has-[[name=booking][value=pt]:not(:checked)]/decide:hidden">
                 <legend className="px-1 text-sm font-semibold">One-to-one session</legend>
                 <Field name="pt_date" label="Date" type="date" required />
                 <Field name="pt_time" label="Start" type="time" required />
@@ -318,7 +319,7 @@ async function Decide({ request, today, known, possible }: { request: BookingReq
                 ) : null}
               </fieldset>
               {isPt ? (
-                <fieldset className="grid grid-cols-1 gap-4 border border-line bg-white p-4 sm:grid-cols-3">
+                <fieldset className="grid grid-cols-1 gap-4 border border-line bg-white p-4 sm:grid-cols-3 group-has-[[name=booking][value=package]:not(:checked)]/decide:hidden">
                   <legend className="px-1 text-sm font-semibold">Monthly package</legend>
                   <Field name="package_start" label="Starts" type="date" required hint="The price is due from this day." />
                   <Field name="package_sessions" label="Sessions" type="number" inputMode="numeric" min={1} max={100} defaultValue={prices.packageSessions} required />

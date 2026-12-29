@@ -212,6 +212,7 @@ test("a returning client's request is linked by email and reuses their record", 
 
   // Confirm with a one-to-one at a date and time.
   const date = next(1, 2);
+  await expect(page.getByRole("group", { name: "New client details" })).toBeHidden();
   await page.getByRole("radio", { name: "A one-to-one session" }).check();
   await page.getByLabel("Date", { exact: true }).fill(date);
   await page.getByLabel("Start", { exact: true }).fill("07:00");
@@ -229,9 +230,24 @@ test("a monthly 1:1 request sets up the package and its fee, not a single sessio
   await page.goto(`/coach/requests/${id}`);
   await expect(page.getByRole("radio", { name: /A monthly package/ })).toBeChecked();
 
+  // Only the chosen option's box shows, and it stays right after changing your mind.
+  const box = (name: string) => page.getByRole("group", { name, exact: true });
+  await expect(box("Monthly package")).toBeVisible();
+  await expect(box("New client details")).toBeVisible();
+  await expect(box("Group class")).toBeHidden();
+  await expect(box("One-to-one session")).toBeHidden();
+  await page.getByRole("radio", { name: "A place on a group class" }).check();
+  await expect(box("Group class")).toBeVisible();
+  await expect(box("Monthly package")).toBeHidden();
+  await page.getByRole("radio", { name: /Nothing yet/ }).check();
+  await expect(box("Group class")).toBeHidden();
+  await page.getByRole("radio", { name: /A monthly package/ }).check();
+  await expect(box("Monthly package")).toBeVisible();
+
   // The start day is needed; nothing is saved without it.
   await page.getByRole("button", { name: "Confirm request" }).click();
   await expect(page.getByText("Enter the day they start.")).toBeVisible();
+  await expect(box("Monthly package")).toBeVisible();
   expect(await sql(request, "select status from akb_booking_requests where id = $1", [id])).toEqual([{ status: "new" }]);
 
   await page.getByLabel("Starts", { exact: true }).fill(start);
