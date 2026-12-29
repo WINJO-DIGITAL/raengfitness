@@ -22,7 +22,7 @@ Live on raengfitness.co.uk: Stripe card payments, saved-card renewals, Direct De
 
 ### To do
 - [x] **P1** Apply `20261230000000_akb_free_guest.sql` to the live database (2026-12-29, at the owner's request)
-- [ ] **P1** Deploy it
+- [x] **P1** Deploy it (live 2026-12-29)
 
 ## Moving the payment date (2026-12-28)
 

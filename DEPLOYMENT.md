@@ -165,7 +165,7 @@ Owner's decisions (2026-10-27): group classes are booked and paid instantly (1:1
 
 How it behaves: the last step says "Pay £12" (price from `content/services.ts` on the server) and opens Stripe's page; the place counts towards the class's capacity for 15 minutes. Paid in time → confirmed, Alex is emailed ("nothing to confirm") and the booker gets the private link. A payment that arrives after the hold ran out confirms the place if there's still room; otherwise the payment is recorded, the booking is marked `needs_attention` and Alex is emailed to sort it out (refunds stay with Alex). A charge still unpaid a day after its hold is cancelled by the daily renewal job (`akb_release_class_holds`). Booking with a membership plan chosen on the plan list stays a request.
 
-### Free guests (2026-12-29, database applied; code not deployed yet)
+### Free guests (2026-12-29, live)
 
 1. **Applied 2026-12-29 through the Supabase connector, at the owner's request: `supabase/migrations/20261230000000_akb_free_guest.sql`** (listed in Supabase as `akb_free_guest`): one column on `akb_clients` (`free_guest`, default false). Safe to run again. The code before this change ignores it.
 2. No new settings.
