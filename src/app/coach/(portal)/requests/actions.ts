@@ -2,16 +2,16 @@
 
 import { redirect } from "next/navigation";
 import { failure, type ActionState } from "@/lib/coach/action-state";
-import { listAttendance, setAttendance, listPtSessions, setPtStatus } from "@/lib/coach/bookings";
+import { addPackage, listAttendance, setAttendance, listPtSessions, setPtStatus } from "@/lib/coach/bookings";
 import { CLASS_NAME, classChargeDescription, classDurationMinutes, findSlot, isTimetableClass, occurrence } from "@/lib/coach/classes";
-import { getClient } from "@/lib/coach/clients";
+import { getClient, logEvent } from "@/lib/coach/clients";
 import { actionContext } from "@/lib/coach/context";
 import { dbMessage } from "@/lib/coach/errors";
 import { confirmRequest, getRequest, markNotified, setRequestStatus, type ConfirmBooking } from "@/lib/coach/requests";
 import { addDays, formatDateTime, londonToUtc } from "@/lib/coach/time";
 import { payWithCredit, periodOn } from "@/lib/coach/memberships";
 import { FormReader } from "@/lib/coach/validate";
-import { decisionMessage } from "@/lib/coach/notify";
+import { decisionMessage, packageLine } from "@/lib/coach/notify";
 import { sendNotice } from "@/lib/notices";
 
 /**
@@ -31,7 +31,7 @@ export async function confirmRequestAction(_prev: ActionState, formData: FormDat
   const requestId = form.id("request", { label: "a request", required: true });
   const choice = String(formData.get("client") ?? "");
   const note = form.text("note", { label: "the note", max: 1000, multiline: true });
-  const bookingKind = form.oneOf("booking", ["class", "pt", "none"] as const, { label: "what to book", required: true });
+  const bookingKind = form.oneOf("booking", ["class", "pt", "package", "none"] as const, { label: "what to book", required: true });
   if (!form.ok) return failure("Please check the highlighted fields.", form.errors);
 
   const request = await getRequest(db, requestId);
@@ -41,6 +41,7 @@ export async function confirmRequestAction(_prev: ActionState, formData: FormDat
 
   // Who: an existing client (chosen explicitly) or a new one.
   let clientId: string | null = null;
+  let freeGuest = false;
   let newClient: { full_name: string; email: string; phone: string } | null = null;
   if (choice === "new") {
     const fullName = form.text("full_name", { label: "their name", max: 100, required: true });
@@ -52,13 +53,15 @@ export async function confirmRequestAction(_prev: ActionState, formData: FormDat
     if (!client.ok) return failure(dbMessage(client.error));
     if (!client.data) form.error("client", "That client no longer exists. Choose again.");
     clientId = choice;
+    freeGuest = client.data?.free_guest === true;
   } else {
     form.error("client", "Choose an existing client or create a new one.");
   }
 
-  // What: a class place, a one-to-one session, or nothing yet.
+  // What: a class place, a one-to-one session, a monthly package, or nothing yet.
   let booking: ConfirmBooking = { kind: "none" };
   let useCredit = false;
+  let pack: { name: string; sessions: number; pricePence: number; purchasedOn: string } | null = null;
   if (bookingKind === "class") {
     const [date = "", slotId = ""] = String(formData.get("class") ?? "").split("|");
     const slot = findSlot(slotId);
@@ -75,7 +78,7 @@ export async function confirmRequestAction(_prev: ActionState, formData: FormDat
     else if (date < today) form.error("class", "That class has already happened. Choose an upcoming one.");
     if (form.ok && slot) {
       const occ = occurrence(date, slot);
-      booking = { kind: "class", slot: slot.id, date, starts_at: occ.startsAt, duration: classDurationMinutes(slot), price_pence: price ?? 0, description: classChargeDescription(date, slot) };
+      booking = { kind: "class", slot: slot.id, date, starts_at: occ.startsAt, duration: classDurationMinutes(slot), price_pence: freeGuest ? 0 : (price ?? 0), description: classChargeDescription(date, slot) };
     }
   } else if (bookingKind === "pt") {
     const date = form.date("pt_date", { label: "the session date", required: true });
@@ -90,11 +93,25 @@ export async function confirmRequestAction(_prev: ActionState, formData: FormDat
       const endsAt = new Date(Date.parse(startsAt) + (minutes ?? 60) * 60_000).toISOString();
       booking = { kind: "pt", starts_at: startsAt, ends_at: endsAt, price_pence: price, package_id: packageId || null, description: "One-to-one session" };
     }
+  } else if (bookingKind === "package") {
+    const start = form.date("package_start", { label: "the day they start", required: true });
+    const sessions = form.int("package_sessions", { label: "the number of sessions", min: 1, max: 100, required: true });
+    const price = form.pounds("package_price", { label: "the package price", allowZero: true, required: true });
+    if (start && start < addDays(today, -365)) form.error("package_start", "Enter a date within the last year or in the future.");
+    if (form.ok && sessions !== null && price !== null) pack = { name: `${sessions} one-to-one sessions`, sessions, pricePence: price, purchasedOn: start };
   }
   if (!form.ok) return failure("Please check the highlighted fields.", form.errors);
 
   const result = await confirmRequest(db, { requestId, clientId, newClient, booking, note });
   if (!result.ok) return failure(dbMessage(result.error));
+  // The package follows the confirmation, which only succeeds once, so a double click can't sell it twice.
+  // If it fails, nothing is claimed to them and the page tells Alex to add it by hand.
+  if (pack) {
+    const added = await addPackage(db, { clientId: result.data.client_id, ...pack, expiresOn: null, notes: "" });
+    if (!added.ok) redirect(`/coach/requests/${requestId}?done=confirmed-no-package`);
+    // Lets the request page show the same message again.
+    await logEvent(db, { client_id: result.data.client_id, entity: "request", entity_id: requestId, action: "package_added", detail: { package_id: added.data } });
+  }
   // Tell them it's confirmed, in the same words Alex's "Let them know" box suggests (best effort; he can still send it by hand).
   const who = await getClient(db, result.data.client_id);
   const booked =
@@ -103,8 +120,8 @@ export async function confirmRequestAction(_prev: ActionState, formData: FormDat
       : booking.kind === "pt"
         ? `1:1 coaching session, ${formatDateTime(booking.starts_at)}`
         : undefined;
-  if (who.ok && who.data && booked) {
-    const message = decisionMessage({ name: request.data.name, status: "confirmed", summary: request.data.summary, service: request.data.service, decision_note: note }, booked);
+  if (who.ok && who.data && (booked || pack)) {
+    const message = decisionMessage({ name: request.data.name, status: "confirmed", summary: request.data.summary, service: request.data.service, decision_note: note }, booked, pack ? packageLine(pack) : undefined);
     const sent = await sendNotice({ label: "request-confirmed", key: `request-confirmed/${requestId}`, customer: { email: who.data.email, subject: message.subject, text: message.body } });
     if (sent.customer) await markNotified(db, requestId);
   }
@@ -112,7 +129,7 @@ export async function confirmRequestAction(_prev: ActionState, formData: FormDat
     const credit = await payWithCredit(db, result.data.booked_id);
     redirect(`/coach/requests/${requestId}?done=${credit.ok ? "confirmed-credit" : "confirmed-no-credit"}`);
   }
-  redirect(`/coach/requests/${requestId}?done=confirmed`);
+  redirect(`/coach/requests/${requestId}?done=${pack ? "confirmed-package" : "confirmed"}`);
 }
 
 async function simpleDecision(formData: FormData, status: "awaiting" | "declined" | "completed" | "cancelled", messages: { stale: string }): Promise<ActionState> {

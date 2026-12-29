@@ -1,5 +1,8 @@
 import { groupClass } from "@/content/classes";
+import { paymentMethods } from "@/content/payments";
 import { formatAddressLines } from "@/content/site";
+import { formatPence } from "./money";
+import { formatLongDate } from "./time";
 import type { BookingRequest } from "./types";
 
 /**
@@ -9,7 +12,7 @@ import type { BookingRequest } from "./types";
  * request as told. So nothing ever tells someone they're booked before Alex
  * has confirmed it.
  */
-export function decisionMessage(request: Pick<BookingRequest, "name" | "status" | "summary" | "service" | "decision_note">, booked?: string): { subject: string; body: string } {
+export function decisionMessage(request: Pick<BookingRequest, "name" | "status" | "summary" | "service" | "decision_note">, booked?: string, pack?: string): { subject: string; body: string } {
   const first = request.name.trim().split(/\s+/)[0] || "there";
   const venue = formatAddressLines().join(", ");
   const greeting = `Hi ${first},`;
@@ -20,6 +23,10 @@ export function decisionMessage(request: Pick<BookingRequest, "name" | "status" 
       booked && request.service.toLowerCase().includes("group") ? groupClass.payment : "",
       request.decision_note,
     ].filter(Boolean);
+    if (pack && !booked) {
+      const body = [greeting, "", pack, request.decision_note].filter((line, i) => i < 2 || line);
+      return { subject: `Confirmed: ${request.service}`, body: [...body, "", "See you soon."].join("\n") };
+    }
     return { subject: `Booked: ${request.service}`, body: [greeting, "", ...content, "", "See you there."].join("\n") };
   }
   const content = [
@@ -27,6 +34,14 @@ export function decisionMessage(request: Pick<BookingRequest, "name" | "status" 
     request.decision_note,
   ].filter(Boolean);
   return { subject: `Your ${request.service.toLowerCase()} request`, body: [greeting, "", ...content, "", "Message me if another time would work."].join("\n") };
+}
+
+/** What a package confirmation says: the sessions, price, start and how to pay (nothing to pay for a free one). */
+export function packageLine(pack: { sessions: number; pricePence: number; purchasedOn: string }): string {
+  const what = `${pack.sessions} one-to-one session${pack.sessions === 1 ? "" : "s"}`;
+  const cost = pack.pricePence > 0 ? `, ${formatPence(pack.pricePence)}` : "";
+  const pay = pack.pricePence > 0 ? ` Pay by ${paymentMethods.map((m) => m.label.toLowerCase()).join(" or ")}.` : "";
+  return `Your 1:1 package is confirmed: ${what}${cost}, starting ${formatLongDate(pack.purchasedOn)}.${pay}`;
 }
 
 export function mailtoLink(email: string, message: { subject: string; body: string }): string {

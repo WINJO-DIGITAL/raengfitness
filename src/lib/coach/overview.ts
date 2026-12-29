@@ -328,6 +328,12 @@ export function matchesMemberFilter(m: MemberRow, f: MemberFilter, today: DateKe
 }
 
 export async function loadMemberRows(db: Db, today: DateKey): Promise<DbResult<MemberRow[]>> {
+  const result = await loadMembersAndGuests(db, today);
+  return result.ok ? { ok: true, data: result.data.members } : result;
+}
+
+/** Active clients, with the people who train for free kept apart so they never count as members. */
+export async function loadMembersAndGuests(db: Db, today: DateKey): Promise<DbResult<{ members: MemberRow[]; guests: { clientId: string; name: string; lastClass: DateKey | null }[] }>> {
   const from = addDays(today, -56);
   const loaded = collect(await Promise.all([listClients(db, { status: "active" }), currentPeriods(db, today), listClassSessions(db, from, today)] as const));
   if (!loaded.ok) return loaded;
@@ -344,10 +350,13 @@ export async function loadMemberRows(db: Db, today: DateKey): Promise<DbResult<M
   const periodOf = (id: string): MembershipPeriod | undefined => periods.find((p) => p.client_id === id);
   return {
     ok: true,
-    data: clients.map((c) => {
-      const p = periodOf(c.id);
-      return { clientId: c.id, name: c.full_name, plan: p ? p.plan_name : "Pay as you go", payg: !p, creditsLeft: p?.credits_left ?? 0, credits: p?.credits ?? 0, lastClass: last.get(c.id) ?? null, periodEnd: p?.period_end ?? null };
-    }),
+    data: {
+      guests: clients.filter((c) => c.free_guest).map((c) => ({ clientId: c.id, name: c.full_name, lastClass: last.get(c.id) ?? null })),
+      members: clients.filter((c) => !c.free_guest).map((c) => {
+        const p = periodOf(c.id);
+        return { clientId: c.id, name: c.full_name, plan: p ? p.plan_name : "Pay as you go", payg: !p, creditsLeft: p?.credits_left ?? 0, credits: p?.credits ?? 0, lastClass: last.get(c.id) ?? null, periodEnd: p?.period_end ?? null };
+      }),
+    },
   };
 }
 

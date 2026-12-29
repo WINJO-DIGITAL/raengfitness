@@ -267,8 +267,8 @@ async function ClassView({ params }: { params: PageProps<"/coach/classes/[date]/
               {addable.length ? (
                 <ActionForm action={addAttendeeAction} label="Add someone to this class">
                   <input type="hidden" name="class" value={classValue} />
-                  <SelectField name="client" label="Client" required placeholder="Choose a client" options={addable.map((c) => ({ value: c.id, label: c.full_name }))} />
-                  <MoneyField name="price" label="Price" defaultValue={penceToInput(defaultPrices().classPence)} required hint="0 for a free place." />
+                  <SelectField name="client" label="Client" required placeholder="Choose a client" options={addable.map((c) => ({ value: c.id, label: c.free_guest ? `${c.full_name} (free guest)` : c.full_name }))} />
+                  <MoneyField name="price" label="Price" defaultValue={penceToInput(defaultPrices().classPence)} required hint="0 for a free place. Always free for a free guest." />
                   <Checkbox name="credit" label="Pay with their membership credit" hint="For members: no class charge; one credit from their current period is used." />
                   <div>
                     <SubmitButton variant="secondary">Add to class</SubmitButton>

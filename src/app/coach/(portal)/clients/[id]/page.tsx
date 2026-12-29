@@ -33,6 +33,7 @@ import {
   cancelPackageAction,
   deleteClientAction,
   eraseClientAction,
+  freeGuestAction,
   signOutEverywhereAction,
   toggleFollowUpAction,
   stripeLinkAction,
@@ -89,6 +90,7 @@ async function ClientView({ params, searchParams }: { params: PageProps<"/coach/
           <h1 className="mt-2 text-[clamp(1.875rem,8.4vw,2.625rem)] leading-[1.05] font-extrabold tracking-[-0.035em] text-balance break-words">{client.full_name}</h1>
           <p className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
             <Badge tone={client.status === "active" ? "strong" : "plain"}>{CLIENT_STATUS[client.status]}</Badge>
+            {client.free_guest ? <Badge tone="plain">Free guest</Badge> : null}
             {client.email ? (
               <a href={`mailto:${client.email}`} className="break-all underline underline-offset-4">
                 {client.email}
@@ -167,6 +169,24 @@ async function Overview({ db, client, today }: TabProps) {
         </details>
       </Panel>
       <div>
+        {client.free_guest === undefined ? null : (
+          <Panel title="Free guest" id="guest-heading">
+            <p className="text-sm text-muted">
+              {client.free_guest
+                ? "They train for free: not counted as a member, and class places you add for them cost nothing."
+                : "For someone who trains for free. They won't be counted as a member, and class places you add for them will cost nothing."}
+            </p>
+            <div className="mt-3">
+              <ActionForm action={freeGuestAction} label="Free guest">
+                <input type="hidden" name="client" value={client.id} />
+                <input type="hidden" name="on" value={client.free_guest ? "no" : "yes"} />
+                <div>
+                  <SubmitButton variant="secondary">{client.free_guest ? "Stop free guest" : "Make free guest"}</SubmitButton>
+                </div>
+              </ActionForm>
+            </div>
+          </Panel>
+        )}
         <Panel title="Consent records" id="consent-heading">
           {consents.length ? (
             <ul className="divide-y divide-line border-y border-line text-sm">
@@ -269,6 +289,9 @@ const EVENT_LABEL: Record<string, string> = {
   cancelled: "Cancelled",
   scheduled: "Back to scheduled",
   sold: "Package sold",
+  package_added: "Package set up from their request",
+  free_guest_on: "Made a free guest",
+  free_guest_off: "No longer a free guest",
   charged: "Subscription charged",
   plan_switch_booked: "Plan change booked",
   plan_switch_undone: "Plan change cancelled",

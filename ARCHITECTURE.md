@@ -41,7 +41,7 @@ The coach area grew into a portal for running the business: Dashboard, Requests,
 
 | Table | Purpose |
 |---|---|
-| `akb_clients` | One record per person: name, email (unique, case-insensitive), phone, Instagram, preferred contact, status `lead/active/paused/former`, admin notes. No health fields |
+| `akb_clients` | One record per person: name, email (unique, case-insensitive), phone, Instagram, preferred contact, status `lead/active/paused/former`, `free_guest` (2026-12-29: trains for free; left out of member and active-client counts, and class places Alex adds cost nothing), admin notes. No health fields |
 | `akb_client_consents`, `akb_follow_ups` | Consent records (privacy notice, photos, marketing; given/withdrawn dates); follow-up actions with due dates |
 | `akb_booking_requests` (existing) | Gains `client_id`, `decided_at`, `decision_note`, `notified_at`, `class_date`, `class_slot`; statuses `new/awaiting/confirmed/declined/cancelled/completed`. Existing rows kept |
 | `akb_class_sessions`, `akb_class_attendance` | A row per timetable class date (created on first use; optional capacity, notes) and one place per person per class (`booked/attended/cancelled/no_show`) |
@@ -68,6 +68,8 @@ Rules enforced in the database (so no browser or stale page can break them): one
 - *Expected recurring income*: monthly price of active, unended online subscriptions. A forecast, labelled as such, never counted as received.
 - *Package sales*: price of packages sold in the period, the amount collected on them so far, and sessions delivered.
 - GBP only, stored in pence. A refund comes out of a payment's unallocated money first; beyond that it reduces its allocation to a chosen charge, which is owed again unless the coach cancels it.
+
+**Monthly 1:1 requests** (2026-12-29). When the request's `details.option` is the monthly package, the confirm form preselects "A monthly package" (start day, sessions, price; defaults from `content/services.ts`). `confirmRequestAction` confirms first (`akb_confirm_request`, which succeeds only once, so a double click can't sell two), then calls `akb_add_package`; the fee is due on the start day. If the second step fails the page says so and no message is sent. An `akb_events` row (`package_added`, with the package id) lets the request page rebuild the message. Cancelling the request doesn't cancel the package or its fee.
 
 **Notifications.** The site never messages clients. After a decision, the request page shows a ready-written message (confirmed or declined) with an "Open in email" `mailto:` link and a "Mark as told" button (`notified_at`). New-request emails to Alex (Resend) are optional; whether each was sent is recorded on the request (Key decisions 5) and shown on its page as "Email alert".
 

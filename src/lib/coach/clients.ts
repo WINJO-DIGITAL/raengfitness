@@ -42,6 +42,12 @@ export async function updateClient(db: Db, id: string, input: ClientInput): Prom
   return result.ok ? { ok: true, data: result.data[0] ?? null } : result;
 }
 
+/** Marks someone who trains for free: not counted as a member, and class places Alex books for them cost nothing. */
+export async function setFreeGuest(db: Db, id: string, on: boolean): Promise<DbResult<Client | null>> {
+  const result = await update<Client>(db, "akb_clients", [["id", `eq.${id}`]], { free_guest: on, updated_at: new Date().toISOString() });
+  return result.ok ? { ok: true, data: result.data[0] ?? null } : result;
+}
+
 /** Only works for someone with no history (the database refuses otherwise). */
 export function deleteClient(db: Db, id: string): Promise<DbResult<null>> {
   return remove(db, "akb_clients", [["id", `eq.${id}`]]);

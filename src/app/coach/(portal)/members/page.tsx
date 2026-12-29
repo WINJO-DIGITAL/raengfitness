@@ -6,7 +6,7 @@ import { portalContext } from "@/lib/coach/context";
 import { collect } from "@/lib/coach/db";
 import { loadMessage } from "@/lib/coach/errors";
 import { formatDayMonth } from "@/lib/coach/time";
-import { loadInbox, loadMemberRows, loadOnlineRows, matchesMemberFilter, MEMBER_FILTERS, memberFlags, type MemberFilter } from "@/lib/coach/overview";
+import { loadInbox, loadMembersAndGuests, loadOnlineRows, matchesMemberFilter, MEMBER_FILTERS, memberFlags, type MemberFilter } from "@/lib/coach/overview";
 import { LoadError } from "@/components/coach/ui";
 
 export const metadata: Metadata = { title: "Members" };
@@ -42,9 +42,9 @@ async function Members({ searchParams }: { searchParams: PageProps<"/coach/membe
   const filter: MemberFilter = MEMBER_FILTERS.some((f) => f.value === params.f) ? (params.f as MemberFilter) : "all";
   if (!db) return <LoadError message="The database isn't configured for this deployment." />;
   const inbox = await loadInbox(db, today);
-  const loaded = collect(await Promise.all([loadMemberRows(db, today), loadOnlineRows(db, inbox.ok ? inbox.data : [])] as const));
+  const loaded = collect(await Promise.all([loadMembersAndGuests(db, today), loadOnlineRows(db, inbox.ok ? inbox.data : [])] as const));
   if (!loaded.ok) return <LoadError message={loadMessage(loaded.error)} />;
-  const [members, online] = loaded.data;
+  const [{ members, guests }, online] = loaded.data;
   const shown = members.filter((m) => matchesMemberFilter(m, filter, today) && m.name.toLowerCase().includes(q.toLowerCase()));
   const href = (f: MemberFilter) => `/coach/members?${new URLSearchParams({ ...(q ? { q } : {}), ...(f !== "all" ? { f } : {}) }).toString()}`;
 
@@ -140,6 +140,23 @@ async function Members({ searchParams }: { searchParams: PageProps<"/coach/membe
       ) : (
         <p className="border-y border-line py-4">No members match.</p>
       )}
+      {guests.length ? (
+        <section aria-labelledby="guests-heading" className="flex flex-col gap-3">
+          <h2 id="guests-heading" className="members-eyebrow">
+            Free guests
+          </h2>
+          <ul className="border-t border-line">
+            {guests.map((g) => (
+              <li key={g.clientId} className="border-b border-line">
+                <Link href={`/coach/clients/${g.clientId}`} className="flex min-h-14 flex-col justify-center py-3">
+                  <b className="truncate font-semibold">{g.name}</b>
+                  <span className="text-[0.8125rem]">{g.lastClass ? `Last in ${formatDayMonth(g.lastClass)}` : "No class in 8 weeks"} · not counted as a member</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
       <Link href="/coach/clients/new" className="members-btn w-full sm:w-auto">
         Add a client
       </Link>

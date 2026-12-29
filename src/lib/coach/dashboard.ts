@@ -1,7 +1,7 @@
 import { listAttendance, listClassSessions, listPackages, listPtSessions } from "./bookings";
 import { CLASS_NAME, findSlot } from "./classes";
 import { listClients, listFollowUps } from "./clients";
-import { collect, select, type Db, type DbError } from "./db";
+import { collect, type Db, type DbError } from "./db";
 import { listCharges, listPayments, listRefunds } from "./ledger";
 import { currentPeriods, listMemberships } from "./memberships";
 import { formatPence } from "./money";
@@ -27,6 +27,8 @@ export interface DashboardData {
   receivedMonth: Totals;
   outstanding: { due: number; later: number };
   activeClients: number;
+  /** Active people who train for free: not in activeClients. */
+  freeGuests: number;
   delivered: { classes: number; pt: number };
   upcoming: { classPlaces: number; pt: number };
   requests: { new: number; awaiting: number };
@@ -49,7 +51,7 @@ export async function loadDashboard(db: Db, today: DateKey, now: Date = new Date
   const loaded = collect(
     await Promise.all([
       listRequests(db, { filter: "open", limit: 200 }),
-      select<{ id: string }>(db, "akb_clients", [["select", "id"], ["status", "eq.active"]]),
+      listClients(db, { status: "active" }),
       listPayments(db, { from: ledgerFrom, to: endOfMonth(today) }),
       listRefunds(db, { from: ledgerFrom, to: endOfMonth(today) }),
       listCharges(db, { openOnly: true }),
@@ -164,7 +166,8 @@ export async function loadDashboard(db: Db, today: DateKey, now: Date = new Date
       receivedWeek: receivedIn(ledgerPayments, refunds, { from: weekStart, to: addDays(weekStart, 6) }).total,
       receivedMonth: receivedIn(ledgerPayments, refunds, { from: monthStart, to: monthEnd }).total,
       outstanding: outstanding(charges, today),
-      activeClients: active.length,
+      activeClients: active.filter((c) => !c.free_guest).length,
+      freeGuests: active.filter((c) => c.free_guest).length,
       delivered: {
         classes: thisMonthClasses.filter((c) => c.attended > 0).length,
         pt: pt.filter((p) => p.status === "attended" && p.starts_at < londonToUtc(addDays(monthEnd, 1), "00:00")).length,

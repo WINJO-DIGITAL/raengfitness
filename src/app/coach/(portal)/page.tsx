@@ -299,7 +299,7 @@ function Business({ d }: { d: Extract<Awaited<ReturnType<typeof loadDashboard>>,
               <Metric label="Received this week" value={formatPence(d.receivedWeek.net)} note="Monday to Sunday" href="/coach/finances?period=week" />
             </li>
             <li>
-              <Metric label="Active clients" value={d.activeClients} href="/coach/clients?status=active" />
+              <Metric label="Active clients" value={d.activeClients} note={d.freeGuests ? `Plus ${d.freeGuests} free guest${d.freeGuests === 1 ? "" : "s"}` : undefined} href="/coach/clients?status=active" />
             </li>
             <li>
               <Metric label="Sessions delivered" value={d.delivered.classes + d.delivered.pt} note={`This month: ${d.delivered.classes} classes, ${d.delivered.pt} one-to-one`} />

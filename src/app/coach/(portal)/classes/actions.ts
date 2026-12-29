@@ -34,12 +34,14 @@ export async function addAttendeeAction(_prev: ActionState, formData: FormData):
   const form = new FormReader(formData);
   const clientId = form.id("client", { label: "a client", required: true });
   const useCredit = form.checked("credit");
-  const price = useCredit ? 0 : form.pounds("price", { label: "the price", required: true, allowZero: true });
+  const asked = useCredit ? 0 : form.pounds("price", { label: "the price", required: true, allowZero: true });
   const chosen = readClass(form, String(formData.get("class") ?? ""), ctx.today);
-  if (!form.ok || !chosen || price === null) return failure(CHECK, form.errors);
+  if (!form.ok || !chosen || asked === null) return failure(CHECK, form.errors);
   const client = await getClient(ctx.db, clientId);
   if (!client.ok) return failure(dbMessage(client.error));
   if (!client.data) return failure("That client no longer exists.", { client: "Choose a client." });
+  // A free guest is never charged, whatever the price box says.
+  const price = client.data.free_guest ? 0 : asked;
   // A member's place: check there's a credit before adding them, so nobody is added unpaid by mistake.
   if (useCredit) {
     const period = await periodOn(ctx.db, clientId, chosen.date);

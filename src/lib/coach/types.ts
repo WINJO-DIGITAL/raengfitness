@@ -22,6 +22,8 @@ export interface Client {
   preferred_contact: ContactMethod;
   status: ClientStatus;
   notes: string;
+  /** Trains for free and isn't a member. Undefined until migration 20261230000000 is applied. */
+  free_guest?: boolean;
 }
 
 export interface ClientBalance {

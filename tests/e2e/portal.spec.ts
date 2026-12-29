@@ -221,6 +221,56 @@ test("a returning client's request is linked by email and reuses their record", 
   expect(await sql(request, "select count(*)::int as n from akb_pt_sessions where client_id = $1", [clientId])).toEqual([{ n: 1 }]);
 });
 
+test("a monthly 1:1 request sets up the package and its fee, not a single session", async ({ page, request }) => {
+  const person = unique("Mo Monthly");
+  const id = await seedRequest(request, person, { service: "1:1 personal coaching", summary: "Preferred: Mon", details: { option: "Monthly package (4 sessions)" } });
+  const start = next(1, 2);
+  await signIn(page);
+  await page.goto(`/coach/requests/${id}`);
+  await expect(page.getByRole("radio", { name: /A monthly package/ })).toBeChecked();
+
+  // The start day is needed; nothing is saved without it.
+  await page.getByRole("button", { name: "Confirm request" }).click();
+  await expect(page.getByText("Enter the day they start.")).toBeVisible();
+  expect(await sql(request, "select status from akb_booking_requests where id = $1", [id])).toEqual([{ status: "new" }]);
+
+  await page.getByLabel("Starts", { exact: true }).fill(start);
+  await page.getByLabel(/Note for the record/).fill("Ref: MO");
+  await page.getByRole("button", { name: "Confirm request" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Confirmed, with their package" })).toBeVisible();
+  await expect(page.getByLabel("Message")).toHaveValue(/4 one-to-one sessions, £130, starting .*Pay by bank transfer or cash\.\nRef: MO/);
+
+  const owed = "select c.amount_pence, c.due_on::text as due_on, k.sessions_total from akb_charges c join akb_packages k on k.id = c.package_id join akb_clients p on p.id = c.client_id where p.email = $1";
+  expect(await sql(request, owed, [person.email])).toEqual([{ amount_pence: 13000, due_on: start, sessions_total: 4 }]);
+  expect(await sql(request, "select count(*)::int as n from akb_charges c join akb_clients p on p.id = c.client_id where p.email = $1", [person.email])).toEqual([{ n: 1 }]);
+  expect(await sql(request, "select count(*)::int as n from akb_pt_sessions s join akb_clients p on p.id = s.client_id where p.email = $1", [person.email])).toEqual([{ n: 0 }]);
+});
+
+test("a free guest isn't listed as a member and is never charged for a class", async ({ page, request }) => {
+  const person = unique("Gia Guest");
+  const clientId = await seedClient(request, person);
+  await sql(request, "update akb_clients set status = 'active' where id = $1", [clientId]);
+  await signIn(page);
+  await page.goto(`/coach/clients/${clientId}`);
+  await page.getByRole("button", { name: "Make free guest" }).click();
+  await expect(page.getByText("They're now a free guest.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Stop free guest" })).toBeVisible();
+
+  await page.goto("/coach/members");
+  await expect(page.getByRole("region", { name: "Free guests" }).getByRole("link", { name: new RegExp(person.name) })).toBeVisible();
+  await expect(page.getByRole("link", { name: new RegExp(person.name) })).toHaveCount(1);
+
+  // Added with the £12 left in the price box: still free.
+  const date = next(2, 3);
+  await page.goto(`/coach/classes/${date}/wed-evening`);
+  const add = page.getByRole("form", { name: "Add someone to this class" });
+  await add.getByLabel("Client").selectOption({ label: `${person.name} (free guest)` });
+  await add.getByRole("button", { name: "Add to class" }).click();
+  await expect(page.getByText(`${person.name} added.`)).toBeVisible();
+  expect(await sql(request, "select count(*)::int as n from akb_class_attendance where client_id = $1", [clientId])).toEqual([{ n: 1 }]);
+  expect(await sql(request, "select count(*)::int as n from akb_charges where client_id = $1", [clientId])).toEqual([{ n: 0 }]);
+});
+
 test("a phone-only match is offered, never linked, and the coach must choose", async ({ page, request }) => {
   const existing = unique("Pia Phone");
   const phone = `07700 9${String(Math.floor(Math.random() * 1e5)).padStart(5, "0")}`;

@@ -16,11 +16,14 @@ import {
   updateClient,
   withdrawConsent,
   type ClientInput,
+  logEvent,
+  setFreeGuest,
 } from "@/lib/coach/clients";
 import { actionContext } from "@/lib/coach/context";
 import { rpc } from "@/lib/coach/db";
 import { dbMessage } from "@/lib/coach/errors";
-import { addCharge, getCharge, SERVICE_KEYS, voidCharge } from "@/lib/coach/ledger";
+import { addCharge, getCharge, listCharges, SERVICE_KEYS, voidCharge } from "@/lib/coach/ledger";
+import { listMemberships } from "@/lib/coach/memberships";
 import { stripeConfig } from "@/lib/stripe/config";
 import { closeCancelledLinks, createChargeLink } from "@/lib/stripe/sync";
 import type { ConsentKind } from "@/lib/coach/types";
@@ -119,6 +122,30 @@ export async function eraseClientAction(_prev: ActionState, formData: FormData):
   }
   refresh();
   return success("Their personal details are deleted. Payments and charges are kept, as tax rules require.");
+}
+
+/** Someone who trains for free (owner, 2026-12-29; migration 20261230000000). Says what still needs cancelling: it never cancels anything itself. */
+export async function freeGuestAction(_prev: ActionState, formData: FormData): Promise<ActionState> {
+  const ctx = await actionContext();
+  if ("error" in ctx) return ctx.error;
+  const form = new FormReader(formData);
+  const id = form.id("client", { label: "a client", required: true });
+  const choice = form.oneOf("on", ["yes", "no"] as const, { label: "yes or no", required: true });
+  if (!form.ok) return failure("That client no longer exists.");
+  const on = choice === "yes";
+  const result = await setFreeGuest(ctx.db, id, on);
+  if (!result.ok) return failure(dbMessage(result.error));
+  if (!result.data) return failure("That client no longer exists.");
+  await logEvent(ctx.db, { client_id: id, entity: "client", entity_id: id, action: on ? "free_guest_on" : "free_guest_off" });
+  refresh();
+  if (!on) return success("They're no longer a free guest.");
+  const [memberships, owed] = await Promise.all([listMemberships(ctx.db, { clientId: id }), listCharges(ctx.db, { clientId: id, openOnly: true })]);
+  if (!memberships.ok || !owed.ok) return success("They're now a free guest. Check they have no membership running or fees owed.");
+  const left = [
+    memberships.data.some((m) => m.status !== "cancelled") ? "They still have a membership: open it and cancel it." : "",
+    owed.data.length ? "They still have fees owed: cancel them under Payments." : "",
+  ].filter(Boolean);
+  return success(["They're now a free guest.", ...left].join(" "));
 }
 
 async function clientExists(ctx: Exclude<Awaited<ReturnType<typeof actionContext>>, { error: ActionState }>, id: string): Promise<ActionState | null> {
