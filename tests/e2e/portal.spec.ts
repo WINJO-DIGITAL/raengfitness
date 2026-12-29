@@ -238,7 +238,7 @@ test("a monthly 1:1 request sets up the package and its fee, not a single sessio
   await page.getByLabel(/Note for the record/).fill("Ref: MO");
   await page.getByRole("button", { name: "Confirm request" }).click();
   await expect(page.getByRole("status").filter({ hasText: "Confirmed, with their package" })).toBeVisible();
-  await expect(page.getByLabel("Message")).toHaveValue(/4 one-to-one sessions, £130, starting .*Pay by bank transfer or cash\.\nRef: MO/);
+  await expect(page.getByLabel("Message")).toHaveValue(/4 one-to-one sessions, £130\.00, starting .*Pay by bank transfer or cash\.\nRef: MO/);
 
   const owed = "select c.amount_pence, c.due_on::text as due_on, k.sessions_total from akb_charges c join akb_packages k on k.id = c.package_id join akb_clients p on p.id = c.client_id where p.email = $1";
   expect(await sql(request, owed, [person.email])).toEqual([{ amount_pence: 13000, due_on: start, sessions_total: 4 }]);
@@ -266,7 +266,7 @@ test("a free guest isn't listed as a member and is never charged for a class", a
   const add = page.getByRole("form", { name: "Add someone to this class" });
   await add.getByLabel("Client").selectOption({ label: `${person.name} (free guest)` });
   await add.getByRole("button", { name: "Add to class" }).click();
-  await expect(page.getByText(`${person.name} added.`)).toBeVisible();
+  await expect(page.getByRole("region", { name: "Attendees" }).getByRole("listitem").filter({ hasText: person.name })).toContainText("No charge");
   expect(await sql(request, "select count(*)::int as n from akb_class_attendance where client_id = $1", [clientId])).toEqual([{ n: 1 }]);
   expect(await sql(request, "select count(*)::int as n from akb_charges where client_id = $1", [clientId])).toEqual([{ n: 0 }]);
 });

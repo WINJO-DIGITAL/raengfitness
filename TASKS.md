@@ -21,7 +21,7 @@ Live on raengfitness.co.uk: Stripe card payments, saved-card renewals, Direct De
 - [x] Free guests: someone Alex trains for free is marked on their record, isn't counted or listed as a member, and is never charged for a class Alex adds them to
 
 ### To do
-- [ ] **P1** Owner: apply `20261230000000_akb_free_guest.sql` to the live database (DEPLOYMENT.md); the "Free guest" option stays hidden until then
+- [x] **P1** Apply `20261230000000_akb_free_guest.sql` to the live database (2026-12-29, at the owner's request)
 - [ ] **P1** Deploy it
 
 ## Moving the payment date (2026-12-28)
