@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { CoachLoading } from "@/components/coach/CoachLoading";
 import type { Metadata } from "next";
 import { portalContext } from "@/lib/coach/context";
 import { ClientFields } from "@/components/coach/ClientFields";
@@ -12,12 +13,12 @@ export default function NewClientPage() {
   return (
     <>
       <p className="text-sm">
-        <TextLink href="/coach/clients">← Clients</TextLink>
+        <TextLink href="/coach/clients">Clients</TextLink>
       </p>
       <div className="mt-4">
         <PageHeader title="Add a client" />
       </div>
-      <Suspense fallback={<p className="mt-8 text-muted">Checking your sign-in…</p>}>
+      <Suspense fallback={<CoachLoading />}>
         <NewClient />
       </Suspense>
     </>

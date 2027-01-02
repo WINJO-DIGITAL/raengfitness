@@ -43,30 +43,13 @@ export const oneToOne = {
   pricingIntro: "Choose the option that suits you when you request 1:1 coaching.",
 };
 
-export const smallGroup = {
-  eyebrow: "Small group coaching",
-  heading: "Train together. Progress individually.",
-  intro:
-    "Small group kettlebell coaching combining individual guidance with the motivation and energy of training alongside others.",
-  /** Benefits: what it is like to train this way. */
-  benefits: [
-    { title: "Individual guidance", body: "Coaching and technique feedback, even in a group." },
-    { title: "Motivation and energy", body: "Train alongside others in a supportive environment." },
-    { title: "Structure", body: "Structured strength and conditioning, week to week." },
-  ] satisfies InfoCard[],
-  /** "What to expect" / what's included. */
-  included: [
-    "Small, focused training groups",
-    "Coaching and technique feedback",
-    "Structured strength and conditioning",
-    "A supportive training environment",
-  ],
-  /** No price has been confirmed for small group coaching, so none is shown. */
-  pricing:
-    "Pricing and availability are shared when you enquire. Submitting an enquiry does not guarantee a place.",
-  cta: "Enquire about availability",
-};
 
 /** Wording for "when suits you?" on every request that picks days and times (Alex, 2026-11-05). */
 export const availabilityWording =
   "Select the days and times that work best for you. Once submitted, Alex will review your request and get back to you to confirm availability and discuss suitable dates and times. Please note that submitting a request does not guarantee a booking.";
+
+/** The two coaching pages: the entries under Coaching in the menu and the footer (Alex, 2026-11-05). */
+export const coachingPages = [
+  { label: "1:1 Personal Coaching", href: "/coaching/one-to-one" },
+  { label: "Small Group Coaching", href: "/coaching/small-group" },
+] as const;

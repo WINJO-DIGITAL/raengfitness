@@ -1,22 +1,25 @@
 import { Suspense } from "react";
+import { referenceFor } from "@/lib/reference";
+import { CoachLoading } from "@/components/coach/CoachLoading";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import { listAttendance, listClassSessions, listPackages, listPtSessions, classSessionsByIds } from "@/lib/coach/bookings";
-import { classCapacity, classOccurrences, defaultPrices, findSlot, slotLabel } from "@/lib/coach/classes";
-import { listClients } from "@/lib/coach/clients";
+import { getDefaultCapacity, getPackage, listAttendance, listClassSessions, listPackages, listPtSessions, classSessionsByIds } from "@/lib/coach/bookings";
+import { classOccurrences, defaultPrices, findSlot, slotLabel } from "@/lib/coach/classes";
+import { entityEvents, listClients } from "@/lib/coach/clients";
 import { portalContext } from "@/lib/coach/context";
 import { collect } from "@/lib/coach/db";
 import { loadMessage } from "@/lib/coach/errors";
 import { ATTENDANCE_STATUS, PT_STATUS, REQUEST_STATUS } from "@/lib/coach/labels";
 import { matchClients } from "@/lib/coach/matching";
 import { penceToInput } from "@/lib/coach/money";
-import { decisionMessage, mailtoLink } from "@/lib/coach/notify";
+import { decisionMessage, mailtoLink, packageLine } from "@/lib/coach/notify";
 import { getRequest, relatedRequests, requestDetails } from "@/lib/coach/requests";
 import { addDays, formatDate, formatDateTime, formatStamp } from "@/lib/coach/time";
 import type { BookingRequest, Client } from "@/lib/coach/types";
-import { ActionForm, Field, MoneyField, RadioGroup, SelectField, SubmitButton, TextArea } from "@/components/coach/form";
+import { ActionForm, Checkbox, Field, MoneyField, RadioGroup, SelectField, SubmitButton, TextArea } from "@/components/coach/form";
+import { creditsLine, periodOn } from "@/lib/coach/memberships";
 import { Flash } from "@/components/coach/Flash";
-import { Badge, Details, LoadError, Notice, Panel, TextLink } from "@/components/coach/ui";
+import { ActionLink, Badge, Details, LoadError, Notice, Panel, TextLink } from "@/components/coach/ui";
 import { awaitingAction, cancelAction, completeAction, confirmRequestAction, declineAction, notifiedAction } from "../actions";
 
 export const metadata: Metadata = { title: "Request" };
@@ -25,9 +28,9 @@ export default function RequestPage({ params, searchParams }: PageProps<"/coach/
   return (
     <>
       <p className="text-sm">
-        <TextLink href="/coach/requests">← All requests</TextLink>
+        <TextLink href="/coach/requests">All requests</TextLink>
       </p>
-      <Suspense fallback={<p className="mt-8 text-muted">Loading the request…</p>}>
+      <Suspense fallback={<CoachLoading />}>
         <RequestView params={params} searchParams={searchParams} />
       </Suspense>
     </>
@@ -36,6 +39,10 @@ export default function RequestPage({ params, searchParams }: PageProps<"/coach/
 
 const DONE = {
   confirmed: "Confirmed. Now let them know: use the message below.",
+  "confirmed-credit": "Confirmed, paid with a membership credit. Now let them know: use the message below.",
+  "confirmed-no-credit": "Confirmed, but the membership credit couldn't be used (none left by the time it was saved), so the place is pay as you go. Use “Pay with a credit” on the class once they have one, or record the payment.",
+  "confirmed-package": "Confirmed, with their package and what they owe. If “Let them know” says Told, they've been emailed. Next: open their client record and book the sessions with “Use a package”.",
+  "confirmed-no-package": "Confirmed, but the package wasn't added and they haven't been told. Add it on their client record, under Packages.",
   awaiting: "Marked as awaiting their response.",
   declined: "Declined. Let them know: use the message below.",
   cancelled: "Cancelled, with its booking.",
@@ -65,12 +72,13 @@ async function RequestView({ params, searchParams }: { params: PageProps<"/coach
   return (
     <>
       <div className="mt-4 flex flex-col gap-3 border-b border-ink pb-6">
-        <p className="eyebrow text-muted">{request.kind === "online" ? "Online coaching enquiry" : "Booking request"}</p>
-        <h1 className="font-display text-h2 break-words">{request.name}</h1>
+        <p className="members-eyebrow">{request.kind === "online" ? "Online coaching enquiry" : "Booking request"}</p>
+        <h1 className="mt-2 text-[clamp(1.875rem,8.4vw,2.625rem)] leading-[1.05] font-extrabold tracking-[-0.035em] text-balance break-words">{request.name}</h1>
         <p className="flex flex-wrap items-center gap-2">
           <Badge tone={request.status === "new" ? "strong" : "plain"}>{REQUEST_STATUS[request.status] ?? request.status}</Badge>
           <span className="text-sm text-muted">
             Received <time dateTime={request.created_at}>{formatStamp(request.created_at)}</time>
+            {request.idempotency_key ? ` · Reference ${referenceFor(request.idempotency_key)}` : ""}
           </span>
         </p>
         <p className="text-sm text-muted">A request is not a booking until you confirm it here.</p>
@@ -85,6 +93,7 @@ async function RequestView({ params, searchParams }: { params: PageProps<"/coach
               ["When", request.summary || "—"],
               ...(details.days ? ([["Preferred days", details.days]] as [string, string][]) : []),
               ...(details.times ? ([["Preferred times", details.times]] as [string, string][]) : []),
+              ...(details.membership ? ([["Membership", details.membership]] as [string, string][]) : []),
               ["Experience", details.experience],
               ...details.other.map(([k, v]) => [k.replace(/([A-Z])/g, " $1").replace(/^./, (c) => c.toUpperCase()), v] as [string, string]),
               ["Message", request.message ? <span className="whitespace-pre-line">{request.message}</span> : ""],
@@ -96,6 +105,18 @@ async function RequestView({ params, searchParams }: { params: PageProps<"/coach
               ...(request.alert_status ? ([["Email alert", alertLabel(request)]] as [string, string][]) : []),
             ]}
           />
+          {details.plan ? (
+            <div className="mt-4">
+              {/* They chose a plan on the site: start it here (prefilled), once you've agreed it with them. */}
+              <ActionLink
+                href={`/coach/memberships/new?plan=${encodeURIComponent(details.plan)}&request=${request.id}${known ? `&client=${known.id}` : ""}`}
+                variant="secondary"
+              >
+                Start this membership
+              </ActionLink>
+              {!known ? <p className="mt-2 text-sm text-muted">Link or create their client record first, so the membership is on it.</p> : null}
+            </div>
+          ) : null}
         </Panel>
 
         <Panel title="Who is this?" id="who-heading">
@@ -155,7 +176,7 @@ async function RequestView({ params, searchParams }: { params: PageProps<"/coach
                 <SubmitButton variant="secondary">Mark completed</SubmitButton>
               </div>
             </ActionForm>
-            <ActionForm action={cancelAction} confirm="Cancel this booking? Its class place or session is cancelled too." label="Cancel booking">
+            <ActionForm action={cancelAction} confirm="Cancel this booking? Its class place or session is cancelled too. A package isn't: cancel that, and its fee, on their record." label="Cancel booking">
               <input type="hidden" name="request" value={request.id} />
               <TextArea name="note" label="Reason" rows={2} maxLength={1000} />
               <div>
@@ -209,12 +230,15 @@ async function Decide({ request, today, known, possible }: { request: BookingReq
   const prices = defaultPrices();
   const occurrences = classOccurrences(today, addDays(today, 56));
   const overview = await listClassSessions(db, today, addDays(today, 56));
+  const usualSize = await getDefaultCapacity(db);
   const packages = known ? await listPackages(db, { clientId: known.id, activeOnly: true }) : { ok: true as const, data: [] };
   const usable = packages.ok ? packages.data.filter((k) => k.sessions_remaining > 0) : [];
   const requested = details.classDate && details.classSlot ? `${details.classDate}|${details.classSlot}` : "";
   const isGroup = Boolean(requested) || /group class/i.test(request.service);
   const isPt = /one-to-one|1:1/i.test(request.service);
-  const defaultKind = request.kind === "online" ? "none" : isGroup ? "class" : isPt ? "pt" : "none";
+  // They chose the monthly package on the form: set that up rather than a single session.
+  const isMonthly = isPt && /^monthly package/i.test(String(request.details?.option ?? ""));
+  const defaultKind = request.kind === "online" ? "none" : isGroup ? "class" : isMonthly ? "package" : isPt ? "pt" : "none";
 
   const clientOptions = [
     ...(known ? [{ value: known.id, label: `${known.full_name} (existing client)`, hint: [known.email, known.phone].filter(Boolean).join(" · ") }] : []),
@@ -223,11 +247,15 @@ async function Decide({ request, today, known, possible }: { request: BookingReq
   ];
   const classOptions = occurrences.map((o) => {
     const row = overview.ok ? overview.data.find((c) => c.slot === o.slot.id && c.class_date === o.date) : undefined;
-    const full = (row?.booked ?? 0) >= classCapacity(row);
-    const count = ` · ${row?.booked ?? 0}/${classCapacity(row)} booked`;
+    const size = row?.capacity ?? usualSize;
+    const full = (row?.booked ?? 0) >= size;
+    const count = ` · ${row?.booked ?? 0}/${size} booked`;
     return { value: `${o.date}|${o.slot.id}`, label: `${formatDate(o.date)}, ${slotLabel(o.slot).split(" ").slice(1).join(" ")}${count}${full ? " · full" : ""}` };
   });
   const requestedValid = classOptions.some((o) => o.value === requested);
+  // A member's place is paid with a credit when their current period covers the class.
+  const memberPeriod = known ? await periodOn(db, known.id, details.classDate || today) : { ok: true as const, data: null };
+  const period = memberPeriod.ok ? memberPeriod.data : null;
 
   return (
     <Panel title="Decide" id="decide-heading">
@@ -235,11 +263,12 @@ async function Decide({ request, today, known, possible }: { request: BookingReq
         <div className="lg:col-span-2">
           <h3 className="text-base font-bold">Confirm</h3>
           <div className="mt-4">
-            <ActionForm action={confirmRequestAction} label="Confirm request">
+            {/* Only the box for the chosen option shows; what's typed in the others is kept, and the server ignores it. */}
+            <ActionForm action={confirmRequestAction} label="Confirm request" className="group/decide">
               <input type="hidden" name="request" value={request.id} />
               <RadioGroup name="client" legend="Client record" options={clientOptions} defaultValue={known ? known.id : possible.length ? undefined : "new"} hint={possible.length ? "Check before choosing: a matching phone or name may still be someone else." : undefined} />
-              <fieldset className="grid grid-cols-1 gap-4 border border-line bg-white p-4 sm:grid-cols-3">
-                <legend className="px-1 text-sm font-semibold">New client details (used only for a new client)</legend>
+              <fieldset className="grid grid-cols-1 gap-4 border border-line bg-white p-4 sm:grid-cols-3 group-has-[[name=client][value=new]:not(:checked)]/decide:hidden">
+                <legend className="px-1 text-sm font-semibold">New client details</legend>
                 <Field name="full_name" label="Full name" defaultValue={request.name} maxLength={100} required />
                 <Field name="email" label="Email" type="email" defaultValue={request.email} />
                 <Field name="phone" label="Phone" type="tel" defaultValue={request.phone} />
@@ -251,10 +280,11 @@ async function Decide({ request, today, known, possible }: { request: BookingReq
                 options={[
                   { value: "class", label: "A place on a group class" },
                   { value: "pt", label: "A one-to-one session" },
+                  ...(isPt ? [{ value: "package", label: "A monthly package", hint: "Sets up the package and what they owe. Then book each session from their record." }] : []),
                   { value: "none", label: "Nothing yet", hint: request.kind === "online" ? "Then set up their online coaching from their client record." : "Confirms the request and the client only." },
                 ]}
               />
-              <fieldset className="grid grid-cols-1 gap-4 border border-line bg-white p-4 sm:grid-cols-3">
+              <fieldset className="grid grid-cols-1 gap-4 border border-line bg-white p-4 sm:grid-cols-3 group-has-[[name=booking][value=class]:not(:checked)]/decide:hidden">
                 <legend className="px-1 text-sm font-semibold">Group class</legend>
                 <SelectField
                   name="class"
@@ -266,9 +296,19 @@ async function Decide({ request, today, known, possible }: { request: BookingReq
                   placeholder={requestedValid ? undefined : "Choose a class"}
                   hint={details.classDate && !requestedValid ? `They asked for ${request.summary}, which isn't an upcoming class.` : "Capacity is only enforced where you've set one."}
                 />
-                <MoneyField name="class_price" label="Price" defaultValue={penceToInput(prices.classPence)} required />
+                <MoneyField name="class_price" label="Price" defaultValue={penceToInput(prices.classPence)} required hint={period ? "Ignored when a credit is used." : undefined} />
+                {period ? (
+                  <div className="sm:col-span-3">
+                    <Checkbox
+                      name="credit"
+                      label={`Pay with their ${period.plan_name} membership credit`}
+                      defaultChecked={period.credits_left > 0}
+                      hint={`${creditsLine(period)} until ${formatDate(period.period_end)}. No class charge; one credit is used.`}
+                    />
+                  </div>
+                ) : null}
               </fieldset>
-              <fieldset className="grid grid-cols-1 gap-4 border border-line bg-white p-4 sm:grid-cols-2 lg:grid-cols-4">
+              <fieldset className="grid grid-cols-1 gap-4 border border-line bg-white p-4 sm:grid-cols-2 lg:grid-cols-4 group-has-[[name=booking][value=pt]:not(:checked)]/decide:hidden">
                 <legend className="px-1 text-sm font-semibold">One-to-one session</legend>
                 <Field name="pt_date" label="Date" type="date" required />
                 <Field name="pt_time" label="Start" type="time" required />
@@ -278,7 +318,15 @@ async function Decide({ request, today, known, possible }: { request: BookingReq
                   <SelectField name="pt_package" label="Use a package" className="sm:col-span-2" placeholder="No package (charge the price)" options={usable.map((k) => ({ value: k.id, label: `${k.name}: ${k.sessions_remaining} left` }))} />
                 ) : null}
               </fieldset>
-              <TextArea name="note" label="Note for the record" rows={2} maxLength={1000} hint="Included in the message to them." />
+              {isPt ? (
+                <fieldset className="grid grid-cols-1 gap-4 border border-line bg-white p-4 sm:grid-cols-3 group-has-[[name=booking][value=package]:not(:checked)]/decide:hidden">
+                  <legend className="px-1 text-sm font-semibold">Monthly package</legend>
+                  <Field name="package_start" label="Starts" type="date" required hint="The price is due from this day." />
+                  <Field name="package_sessions" label="Sessions" type="number" inputMode="numeric" min={1} max={100} defaultValue={prices.packageSessions} required />
+                  <MoneyField name="package_price" label="Package price" defaultValue={penceToInput(prices.packagePence)} required />
+                </fieldset>
+              ) : null}
+              <TextArea name="note" label="Note for the record" rows={2} maxLength={1000} hint={isMonthly ? "Included in the message to them, so add your bank details here." : "Included in the message to them."} />
               <div>
                 <SubmitButton pendingLabel="Confirming…">Confirm request</SubmitButton>
               </div>
@@ -321,6 +369,7 @@ async function Decide({ request, today, known, possible }: { request: BookingReq
 async function Tell({ request }: { request: BookingRequest }) {
   const { db } = await portalContext();
   let booked: string | undefined;
+  let pack: string | undefined;
   if (db && request.status === "confirmed" && request.client_id) {
     const loaded = collect(await Promise.all([listAttendance(db, { clientId: request.client_id }), listPtSessions(db, { clientId: request.client_id })] as const));
     if (loaded.ok) {
@@ -331,13 +380,19 @@ async function Tell({ request }: { request: BookingRequest }) {
         const rows = await classSessionsByIds(db, [place.class_session_id]);
         const row = rows.ok ? rows.data[0] : undefined;
         const slot = row ? findSlot(row.slot) : undefined;
-        if (row) booked = `${slot ? "Kettlebell Training" : "Class"}, ${formatDateTime(row.starts_at)}`;
+        if (row) booked = `${slot ? (slot.name ?? "Kettlebell Training") : "Class"}, ${formatDateTime(row.starts_at)}`;
       } else if (session) {
-        booked = `one-to-one session, ${formatDateTime(session.starts_at)}`;
+        booked = `1:1 coaching session, ${formatDateTime(session.starts_at)}`;
       }
     }
   }
-  const message = decisionMessage(request, booked);
+  if (db && request.status === "confirmed" && !booked) {
+    const events = await entityEvents(db, request.id);
+    const id = events.ok ? events.data.find((e) => e.action === "package_added")?.detail.package_id : undefined;
+    const found = typeof id === "string" ? await getPackage(db, id) : null;
+    if (found?.ok && found.data) pack = packageLine({ sessions: found.data.sessions_total, pricePence: found.data.price_pence, purchasedOn: found.data.purchased_on });
+  }
+  const message = decisionMessage(request, booked, pack);
   return (
     <Panel title="Let them know" id="tell-heading">
       <p className="text-sm text-muted">The site doesn&apos;t message them for you. Send this from your email, or copy it into a text or Instagram message.</p>
@@ -347,7 +402,7 @@ async function Tell({ request }: { request: BookingRequest }) {
       <textarea id="message-text" readOnly rows={8} defaultValue={message.body} className="mt-2 block w-full border border-muted bg-white p-3 text-base" />
       <div className="mt-4 flex flex-wrap items-center gap-3">
         {request.email ? (
-          <a href={mailtoLink(request.email, message)} className="inline-flex min-h-11 items-center bg-ink px-5 text-sm font-semibold uppercase tracking-[0.1em] text-paper hover:bg-ink-soft">
+          <a href={mailtoLink(request.email, message)} className="inline-flex min-h-11 items-center bg-ink rounded-full px-5 text-sm font-semibold text-paper border border-ink hover:bg-white hover:text-ink">
             Open in email
           </a>
         ) : null}

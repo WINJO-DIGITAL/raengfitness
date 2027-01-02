@@ -31,8 +31,7 @@ export function bookableService(value: string): (typeof BOOKABLE_SERVICES)[numbe
 }
 
 /**
- * What a 1:1 request is for (2026-11-05). Prices come from services.ts, not
- * from here. Requests stored before this existed carry no option.
+ * What a 1:1 request is for (Alex, 2026-11-05). Prices come from services.ts, not from here.
  */
 export const ONE_TO_ONE_OPTIONS = [
   { value: "single", label: "Single 1:1 session" },

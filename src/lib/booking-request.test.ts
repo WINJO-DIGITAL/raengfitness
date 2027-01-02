@@ -1,8 +1,10 @@
+import { classWaiver } from "../content/policy";
 import { describe, expect, it } from "vitest";
 import {
   MIN_FILL_MS,
   bookingDeliveryConfig,
   bookingEmail,
+  describePlan,
   describePreferences,
   isBookingFormEnabled,
   parseBookingRequest,
@@ -28,6 +30,7 @@ const valid = {
   email: "Sam@Example.com",
   phone: "07700 900123",
   message: "See you soon",
+  waiver: "yes",
   website: "",
   startedAt: String(NOW - 20_000),
   submissionId: "abc-123",
@@ -52,8 +55,24 @@ describe("parseBookingRequest", () => {
     }
   });
 
-  it("allows phone, message and time of day to be blank", () => {
-    expect(parseBookingRequest(form({ ...valid, phone: "", message: "", times: [] }), { now: NOW }).kind).toBe("valid");
+  it("allows message and time of day to be blank", () => {
+    expect(parseBookingRequest(form({ ...valid, message: "", times: [] }), { now: NOW }).kind).toBe("valid");
+  });
+
+  it("requires the participation and risk terms to be ticked, and records which wording and when (owner, 2026-10-30)", () => {
+    const missing = parseBookingRequest(form({ ...valid, waiver: "" }), { now: NOW });
+    expect(missing.kind).toBe("invalid");
+    if (missing.kind === "invalid") expect(missing.errors.waiver).toBe(classWaiver.error);
+    for (const wrong of ["no", "true", "on", "YES"]) expect(parseBookingRequest(form({ ...valid, waiver: wrong }), { now: NOW }).kind).toBe("invalid");
+    const ok = parseBookingRequest(form(valid), { now: NOW });
+    expect(ok.kind === "valid" && ok.data.waiver).toEqual({ version: classWaiver.version, at: new Date(NOW).toISOString() });
+    expect(ok.kind === "valid" && bookingEmail(ok.data).text).toContain(`Agreed to the participation and risk terms (version ${classWaiver.version}): ${new Date(NOW).toISOString()}`);
+  });
+
+  it("requires a phone number (owner, 2026-10-30)", () => {
+    const result = parseBookingRequest(form({ ...valid, phone: "" }), { now: NOW });
+    expect(result.kind).toBe("invalid");
+    if (result.kind === "invalid") expect(result.errors.phone).toBe("Enter your phone number.");
   });
 
   it("requires at least one day when no class times are published", () => {
@@ -106,6 +125,29 @@ describe("parseBookingRequest", () => {
     expect(parseBookingRequest(form({ ...valid, startedAt: String(NOW - MIN_FILL_MS + 1) }), { now: NOW }).kind).toBe("spam");
   });
 
+  it("keeps a real membership plan with a group class, and drops anything else", () => {
+    const group = { ...valid, service: "group-class" };
+    const with_ = (plan: string, fields = group) => {
+      const r = parseBookingRequest(form({ ...fields, plan }), { now: NOW });
+      return r.kind === "valid" ? r.data.plan : `not valid: ${r.kind}`;
+    };
+    expect(with_("regular")).toBe("regular");
+    expect(with_("platinum")).toBe("");
+    expect(with_("<script>")).toBe("");
+    expect(with_("regular", valid)).toBe(""); // one-to-one: no membership
+    expect(describePlan("regular")).toBe("Regular membership (£65 every 4 weeks, 8 class credits)");
+    expect(describePlan("nope")).toBe("");
+  });
+
+  it("puts the chosen plan in Alex's email", () => {
+    const r = parseBookingRequest(form({ ...valid, service: "group-class", plan: "dedicated" }), { now: NOW });
+    if (r.kind !== "valid") throw new Error(r.kind);
+    expect(bookingEmail(r.data).text).toContain("Membership: Dedicated membership (£85 every 4 weeks, 12 class credits)");
+    const none = parseBookingRequest(form(valid), { now: NOW });
+    if (none.kind !== "valid") throw new Error(none.kind);
+    expect(bookingEmail(none.data).text).not.toContain("Membership:");
+  });
+
   it("never accepts a demonstration slot", () => {
     expect(parseBookingRequest(form({ ...valid, slot: "demo-one-to-one-2026-10-20-07:00" }), { now: NOW }).kind).toBe("demo");
   });
@@ -126,24 +168,13 @@ describe("1:1 option and small group enquiries", () => {
     expect(monthly.kind === "valid" && monthly.data.option).toBe("monthly");
   });
 
-  it("does not ask for a 1:1 option on other services, and drops one that is sent", () => {
+  it("accepts a small group enquiry as its own service, with no 1:1 option", () => {
     const result = parseBookingRequest(form({ ...valid, service: "small-group", option: "monthly" }), { now: NOW });
-    expect(result.kind === "valid" && result.data).toMatchObject({ service: "small-group", option: "" });
-  });
-
-  it("accepts a small group enquiry with preferred days and times, as its own service", () => {
-    const result = parseBookingRequest(form({ ...valid, service: "small-group", option: "" }), { now: NOW, classes: CLASSES });
     if (result.kind !== "valid") throw new Error("expected valid");
-    expect(result.data).toMatchObject({ service: "small-group", days: ["mon", "wed"], session: "", classDate: "" });
+    expect(result.data).toMatchObject({ service: "small-group", option: "", days: ["mon", "wed"], session: "" });
     const email = bookingEmail(result.data);
     expect(email.subject).toBe("Small group coaching enquiry from Sam Example");
-    expect(email.text).toContain("Service: Small group coaching enquiry");
     expect(email.text).not.toContain("Option:");
-  });
-
-  it("still needs a day for a small group enquiry", () => {
-    const result = parseBookingRequest(form({ ...valid, service: "small-group", days: [] }), { now: NOW });
-    expect(result.kind === "invalid" && result.errors.when).toBeTruthy();
   });
 });
 

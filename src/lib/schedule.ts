@@ -31,6 +31,11 @@ export function addMinutes(time: TimeOfDay, minutes: number): TimeOfDay {
   return `${String(Math.floor(total / 60)).padStart(2, "0")}:${String(total % 60).padStart(2, "0")}` as TimeOfDay;
 }
 
+/** "Tuesday 7:00 pm": how a class is named in a booking request. */
+export function classLabel(c: { day: string; start: string }): string {
+  return `${c.day} ${formatTime(c.start as TimeOfDay)}`;
+}
+
 export function shortDay(day: Weekday): string {
   return day.slice(0, 3);
 }

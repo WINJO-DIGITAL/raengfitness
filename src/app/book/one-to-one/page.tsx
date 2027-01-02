@@ -4,8 +4,7 @@ import { BookingPage } from "@/components/booking/BookingPage";
 
 export const metadata: Metadata = pageMetadata({
   title: "Book 1:1 Personal Coaching",
-  description:
-    "Request a single 1:1 session or the monthly package with Alex at Media House, Cumbernauld. Alex confirms every booking personally.",
+  description: "Request a single 1:1 session or the monthly package with Alex in Cumbernauld. Alex confirms every booking personally.",
   path: "/book/one-to-one",
 });
 

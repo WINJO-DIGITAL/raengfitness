@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { CoachLoading } from "@/components/coach/CoachLoading";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { clientBalances, clientServices, CLIENT_STATUSES, listClients, listFollowUps, type ClientSort } from "@/lib/coach/clients";
@@ -21,7 +22,7 @@ export default function ClientsPage({ searchParams }: PageProps<"/coach/clients"
           Add a client
         </ActionLink>
       </PageHeader>
-      <Suspense fallback={<p className="mt-8 text-muted">Loading clients…</p>}>
+      <Suspense fallback={<CoachLoading />}>
         <Directory searchParams={searchParams} />
       </Suspense>
     </>
@@ -77,6 +78,7 @@ async function Directory({ searchParams }: { searchParams: PageProps<"/coach/cli
                     <span className="flex flex-wrap items-center gap-2">
                       <span className="font-semibold">{c.full_name}</span>
                       <Badge tone={c.status === "active" ? "strong" : c.status === "lead" ? "plain" : "muted"}>{CLIENT_STATUS[c.status]}</Badge>
+                      {c.free_guest ? <Badge tone="plain">Free guest</Badge> : null}
                     </span>
                     <span className="block truncate text-sm text-muted">{[c.email, c.phone].filter(Boolean).join(" · ") || "No contact details"}</span>
                   </span>

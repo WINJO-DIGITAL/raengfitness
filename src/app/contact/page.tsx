@@ -1,160 +1,128 @@
+import { InstagramIcon } from "@/components/ui/InstagramIcon";
+import { PinIcon } from "@/components/ui/ContactIcons";
+import { tileBadgeClass, tileClass } from "@/components/ui/contact-tile";
+import { MailIcon } from "@/components/ui/MailIcon";
+import { RevealPhone } from "@/components/ui/RevealPhone";
+import { scramblePhone } from "@/lib/phone";
 import type { Metadata } from "next";
-import { pageMetadata } from "@/lib/metadata";
-import { formatAddressLines, mapsUrl, site } from "@/content/site";
 import Link from "next/link";
-import { getOnlineCoachingAction, getPrimaryCta } from "@/lib/booking";
-import { ButtonLink } from "@/components/ui/ButtonLink";
-import { Section } from "@/components/ui/Section";
+import { pageMetadata } from "@/lib/metadata";
+import { mapsUrl, site } from "@/content/site";
+import { faq } from "@/content/faq";
+import { firstClassSteps } from "@/content/home";
+import { isPublishable } from "@/lib/publish";
+import { Section, SectionHeading } from "@/components/ui/Section";
 import { PageHeader } from "@/components/sections/PageHeader";
+import { Faq } from "@/components/sections/Faq";
 
 export const metadata: Metadata = pageMetadata({
-  title: "Contact",
+  title: "FAQs & Contact",
   description:
-    "Get in touch with Alex K Bells about group kettlebell classes, one-to-one coaching or online coaching in Cumbernauld.",
+    "Common questions and contact details for RAENG Fitness: classes, memberships, 1:1 coaching and small group coaching in Cumbernauld, Glasgow.",
   path: "/contact",
 });
 
+const linkClass = "inline-flex min-h-11 shrink-0 items-center font-semibold underline underline-offset-4 hover:no-underline";
+
+/** The email address, with a break allowed just before the @ so a narrow tile wraps it neatly. */
+function EmailText({ email }: { email: string }) {
+  const at = email.indexOf("@");
+  return at < 0 ? <>{email}</> : (<>{email.slice(0, at)}<wbr />{email.slice(at)}</>);
+}
+
+/**
+ * FAQs & Contact (owner, 2026-11-02, replacing Alex's order of 2026-10-29): the
+ * contact details first (email, Instagram, phone once confirmed, then the
+ * address with directions), then the common questions, then getting started.
+ * Instagram is one of the four contact tiles (no section of its own). Nothing else
+ * (no Book row, no Facebook; the footer has it).
+ */
 export default function ContactPage() {
   const { email, phone } = site.contact;
-  const online = getOnlineCoachingAction();
-  const booking = getPrimaryCta();
+  const l = site.location;
+  const live = (id: string) => {
+    const item = faq.find((f) => f.id === id);
+    return item !== undefined && isPublishable(item.status);
+  };
+  const started: string[] = [];
+  if (live("beginners")) started.push(firstClassSteps.beginners);
+  if (live("first-session")) started.push(firstClassSteps.firstSession);
+  if (live("bring")) started.push(firstClassSteps.bring);
 
   return (
-    <>
-      <PageHeader
-        image={site.pageImages.contact}
-        eyebrow="Contact"
-        title="Get in touch"
-        intro="Ask about group classes, one-to-one coaching or online coaching. The quickest way to reach Alex is a message on Instagram."
-      >
-        {/* The page's one action, in the first screen at every width. */}
-        <ButtonLink
-          href={site.social.instagram.url}
-          external
-          className="w-full whitespace-normal text-center sm:w-auto sm:whitespace-nowrap"
-        >
-          Message Alex on Instagram
-        </ButtonLink>
-      </PageHeader>
+    <div className="section-rules">
+      <PageHeader eyebrow="FAQs & Contact" title="FAQs & Contact" intro="Questions, bookings or directions: everything is here." compact />
 
-      <Section labelledBy="methods-heading">
-        <h2 id="methods-heading" className="sr-only">
-          Ways to get in touch
+      <Section tone="white" id="contact-details" labelledBy="details-heading" className="!pt-2 !pb-10 sm:!pt-4 lg:!pt-6">
+        <h2 id="details-heading" className="sr-only">
+          Contact details
         </h2>
-        <div className="grid grid-cols-1 gap-12 lg:grid-cols-12">
-          <div className="lg:col-span-7">
-            <div id="enquire" className="bg-ink p-8 text-paper sm:p-12">
-              <p className="eyebrow text-muted-inverse">Message on Instagram</p>
-              <p className="mt-4 font-display text-h2 break-words">
-                <a
-                  href={site.social.instagram.url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex min-h-11 items-center decoration-2 underline-offset-[6px] hover:underline focus-visible:outline-paper"
-                >
-                  {site.social.instagram.handle}
-                  <span className="sr-only"> on Instagram (opens in a new tab)</span>
-                </a>
-              </p>
-              <p className="mt-4 max-w-md text-muted-inverse">
-                Send a direct message on Instagram. It helps to include:
-              </p>
-              <ul className="mt-3 max-w-md list-disc space-y-1 pl-5 text-muted-inverse marker:text-muted-inverse">
-                <li>What you are interested in: group classes, one-to-one or online coaching</li>
-                <li>Whether you have trained with kettlebells before</li>
-                <li>Any questions you have</li>
-              </ul>
-              {/* A plain, always-visible link to the profile for class news and updates. */}
-              <div className="mt-8 border-t border-paper/20 pt-6">
-                <ButtonLink
-                  href={site.social.instagram.url}
-                  external
-                  tone="dark"
-                  variant="secondary"
-                  className="w-full py-3 sm:w-auto"
-                >
-                  <span className="whitespace-normal text-center">
-                    Follow {site.social.instagram.handle} for updates
-                  </span>
-                </ButtonLink>
-              </div>
-            </div>
-            <p className="mt-6 text-muted">
-              Also on Facebook:{" "}
-              <a
-                href={site.social.facebook.url}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-11 items-center font-semibold text-ink underline underline-offset-4 hover:no-underline"
-              >
-                {site.social.facebook.name}
-                <span className="sr-only"> (opens in a new tab)</span>
-              </a>
-            </p>
-
-            {email || phone ? (
-              <dl className="mt-10 divide-y divide-line border-y border-line">
-                {email ? (
-                  <div className="flex flex-wrap justify-between gap-2 py-4">
-                    <dt className="eyebrow text-muted">Email</dt>
-                    <dd>
-                      <a href={`mailto:${email}`} className="font-semibold underline underline-offset-4">
-                        {email}
-                      </a>
-                    </dd>
-                  </div>
-                ) : null}
-                {phone ? (
-                  <div className="flex flex-wrap justify-between gap-2 py-4">
-                    <dt className="eyebrow text-muted">Phone</dt>
-                    <dd>
-                      <a href={`tel:${phone.replace(/\s+/g, "")}`} className="font-semibold underline underline-offset-4">
-                        {phone}
-                      </a>
-                    </dd>
-                  </div>
-                ) : null}
-              </dl>
-            ) : null}
-
-            {/* Booking is a request on the website when the form is open; this page is for messaging. */}
-            {booking.kind === "booking" ? (
-              <p className="mt-8 text-muted">
-                Ready to book a group class or a one-to-one session?{" "}
-                <Link href={booking.href} className="font-semibold text-ink underline underline-offset-4">
-                  Send a booking request
-                </Link>{" "}
-                and Alex confirms your place.
-              </p>
-            ) : null}
-
-            {/* Only when the online enquiry form can actually send. */}
-            {online.href !== "/contact" ? (
-              <p className="mt-8 text-muted">
-                Interested in online coaching? Answer a few quick questions and Alex replies personally:{" "}
-                <Link href={online.href} className="font-semibold text-ink underline underline-offset-4">
-                  enquire about online coaching
-                </Link>
-                .
-              </p>
-            ) : null}
-          </div>
-
-          <div className="lg:col-span-4 lg:col-start-9">
-            <h2 className="eyebrow text-muted">Training location</h2>
-            <address className="mt-4 border-t-2 border-ink pt-6 text-lg not-italic leading-relaxed">
-              {formatAddressLines().map((line) => (
-                <span key={line} className="block">
-                  {line}
+        <ul id="ways" className="grid max-w-2xl grid-cols-1 gap-3 min-[360px]:grid-cols-2">
+          {email ? (
+            <li>
+              <a href={`mailto:${email}`} className={tileClass}>
+                <span aria-hidden="true" className={tileBadgeClass}>
+                  <MailIcon className="size-6" />
                 </span>
-              ))}
-            </address>
-            <ButtonLink href={mapsUrl()} external variant="secondary" className="mt-8">
-              Get directions
-            </ButtonLink>
-          </div>
-        </div>
+                <span>
+                  <span className="card-title block">Email</span>
+                  <span className="block min-[360px]:min-h-[2.6rem] text-[0.8125rem]">
+                    <EmailText email={email} />
+                  </span>
+                </span>
+                <span className="sr-only">Email {email}</span>
+              </a>
+            </li>
+          ) : null}
+          <li>
+            <a href={site.social.raeng.messageUrl} target="_blank" rel="noopener noreferrer" className={tileClass}>
+              <span aria-hidden="true" className={tileBadgeClass}>
+                <InstagramIcon className="size-6" />
+              </span>
+              <span>
+                <span className="card-title block">Instagram</span>
+                <span className="block min-[360px]:min-h-[2.6rem] text-[0.8125rem]">{site.social.raeng.handle}</span>
+              </span>
+              <span className="sr-only">Message {site.social.raeng.handle} on Instagram (opens in a new tab)</span>
+            </a>
+          </li>
+          {phone ? <RevealPhone mode="tile" scrambled={scramblePhone(phone)} /> : null}
+          <li>
+            <a href={mapsUrl()} target="_blank" rel="noopener noreferrer" className={tileClass}>
+              <span aria-hidden="true" className={tileBadgeClass}>
+                <PinIcon className="size-6" />
+              </span>
+              <span>
+                <span className="card-title block">Directions</span>
+                <address className="block min-[360px]:min-h-[2.6rem] text-[0.8125rem] not-italic">
+                  {l.street}, {l.town}&nbsp;{l.postcode.replace(" ", "\u00a0")}
+                </address>
+              </span>
+              <span className="sr-only">Directions to the class location (opens in a new tab)</span>
+            </a>
+          </li>
+        </ul>
       </Section>
-    </>
+
+      <Faq tone="plain" />
+
+      {started.length > 0 ? (
+        <Section tone="white" id="getting-started" labelledBy="started-heading">
+          <div className="lg:grid lg:grid-cols-12 lg:gap-x-14">
+            <SectionHeading id="started-heading" className="lg:col-span-5" eyebrow="Getting started" title="Your first class." />
+            <div className="mt-8 lg:col-span-7 lg:mt-0">
+              <ul className="lined max-w-xl">
+                {started.map((line) => (
+                  <li key={line}>{line}</li>
+                ))}
+              </ul>
+              <Link href="/classes" className={`mt-4 ${linkClass}`}>
+                View classes and book
+              </Link>
+            </div>
+          </div>
+        </Section>
+      ) : null}
+    </div>
   );
 }

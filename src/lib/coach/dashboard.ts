@@ -1,8 +1,9 @@
 import { listAttendance, listClassSessions, listPackages, listPtSessions } from "./bookings";
 import { CLASS_NAME, findSlot } from "./classes";
 import { listClients, listFollowUps } from "./clients";
-import { collect, select, type Db, type DbError } from "./db";
+import { collect, type Db, type DbError } from "./db";
 import { listCharges, listPayments, listRefunds } from "./ledger";
+import { currentPeriods, listMemberships } from "./memberships";
 import { formatPence } from "./money";
 import { listSubscriptions } from "./online";
 import { listRequests } from "./requests";
@@ -11,7 +12,7 @@ import { addDays, addMonths, endOfMonth, formatDate, formatDateTime, londonToUtc
 import type { BookingRequest, Charge, Client, Payment, ServiceKey } from "./types";
 
 export interface AttentionItem {
-  kind: "request" | "payment-due" | "payment-failed" | "upcoming" | "check-in" | "renewal" | "package" | "follow-up";
+  kind: "request" | "payment-due" | "payment-failed" | "upcoming" | "check-in" | "renewal" | "package" | "membership" | "follow-up";
   title: string;
   detail: string;
   href: string;
@@ -26,6 +27,8 @@ export interface DashboardData {
   receivedMonth: Totals;
   outstanding: { due: number; later: number };
   activeClients: number;
+  /** Active people who train for free: not in activeClients. */
+  freeGuests: number;
   delivered: { classes: number; pt: number };
   upcoming: { classPlaces: number; pt: number };
   requests: { new: number; awaiting: number };
@@ -34,7 +37,7 @@ export interface DashboardData {
   attention: AttentionItem[];
 }
 
-const ATTENTION_ORDER: AttentionItem["kind"][] = ["request", "payment-failed", "payment-due", "follow-up", "check-in", "upcoming", "renewal", "package"];
+const ATTENTION_ORDER: AttentionItem["kind"][] = ["request", "payment-failed", "payment-due", "follow-up", "check-in", "upcoming", "renewal", "membership", "package"];
 
 /** Everything the dashboard shows, loaded in parallel. Fails as a whole if any part can't be read. */
 export async function loadDashboard(db: Db, today: DateKey, now: Date = new Date()): Promise<{ ok: true; data: DashboardData } | { ok: false; error: DbError }> {
@@ -48,7 +51,7 @@ export async function loadDashboard(db: Db, today: DateKey, now: Date = new Date
   const loaded = collect(
     await Promise.all([
       listRequests(db, { filter: "open", limit: 200 }),
-      select<{ id: string }>(db, "akb_clients", [["select", "id"], ["status", "eq.active"]]),
+      listClients(db, { status: "active" }),
       listPayments(db, { from: ledgerFrom, to: endOfMonth(today) }),
       listRefunds(db, { from: ledgerFrom, to: endOfMonth(today) }),
       listCharges(db, { openOnly: true }),
@@ -58,10 +61,12 @@ export async function loadDashboard(db: Db, today: DateKey, now: Date = new Date
       listPackages(db, { activeOnly: true }),
       listFollowUps(db, { open: true, dueBy: today }),
       listPayments(db, { status: "failed", from: addDays(today, -60) }),
+      listMemberships(db, { status: "active" }),
+      currentPeriods(db, today),
     ] as const),
   );
   if (!loaded.ok) return loaded;
-  const [requests, active, payments, refunds, charges, classes, pt, subscriptions, packages, followUps, failed] = loaded.data;
+  const [requests, active, payments, refunds, charges, classes, pt, subscriptions, packages, followUps, failed, members, periods] = loaded.data;
 
   // Refunds in the window may belong to older payments: load those too, so each refund knows its service.
   const known = new Set(payments.map((p) => p.id));
@@ -86,6 +91,7 @@ export async function loadDashboard(db: Db, today: DateKey, now: Date = new Date
   for (const f of followUps) clientIds.add(f.client_id);
   for (const p of pt) clientIds.add(p.client_id);
   for (const p of failed) clientIds.add(p.client_id);
+  for (const m of members) clientIds.add(m.client_id);
   const clients = clientIds.size ? await listClients(db, { ids: [...clientIds] }) : { ok: true as const, data: [] as Client[] };
   if (!clients.ok) return clients;
   const name = (id: string) => clients.data.find((c) => c.id === id)?.full_name ?? "Client";
@@ -125,6 +131,13 @@ export async function loadDashboard(db: Db, today: DateKey, now: Date = new Date
       urgent: false,
     });
   }
+  // Members who have used every credit in this period: worth a word (an upgrade, or pay as you go until renewal).
+  for (const m of members) {
+    const p = periods.find((x) => x.membership_id === m.id);
+    if (p && p.credits_left === 0) {
+      attention.push({ kind: "membership", title: `No credits left: ${name(m.client_id)}`, detail: `${m.plan_name}, new credits ${formatDate(m.next_period_on)}`, href: `/coach/memberships/${m.id}`, date: p.period_end, urgent: false });
+    }
+  }
   const upcomingPt = pt.filter((p) => p.status === "scheduled" && p.starts_at >= nowIso && p.starts_at < londonToUtc(addDays(today, 2), "00:00"));
   for (const p of upcomingPt) {
     attention.push({ kind: "upcoming", title: `One-to-one: ${name(p.client_id)}`, detail: formatDateTime(p.starts_at), href: `/coach/sessions/${p.id}`, date: p.starts_at.slice(0, 10), urgent: false });
@@ -153,7 +166,8 @@ export async function loadDashboard(db: Db, today: DateKey, now: Date = new Date
       receivedWeek: receivedIn(ledgerPayments, refunds, { from: weekStart, to: addDays(weekStart, 6) }).total,
       receivedMonth: receivedIn(ledgerPayments, refunds, { from: monthStart, to: monthEnd }).total,
       outstanding: outstanding(charges, today),
-      activeClients: active.length,
+      activeClients: active.filter((c) => !c.free_guest).length,
+      freeGuests: active.filter((c) => c.free_guest).length,
       delivered: {
         classes: thisMonthClasses.filter((c) => c.attended > 0).length,
         pt: pt.filter((p) => p.status === "attended" && p.starts_at < londonToUtc(addDays(monthEnd, 1), "00:00")).length,

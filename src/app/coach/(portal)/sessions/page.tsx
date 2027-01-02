@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import { CoachLoading } from "@/components/coach/CoachLoading";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { listPtSessions } from "@/lib/coach/bookings";
@@ -29,7 +30,7 @@ export default function SessionsPage({ searchParams }: PageProps<"/coach/session
           Book a session
         </ActionLink>
       </PageHeader>
-      <Suspense fallback={<p className="mt-8 text-muted">Loading sessions…</p>}>
+      <Suspense fallback={<CoachLoading />}>
         <Sessions searchParams={searchParams} />
       </Suspense>
     </>
@@ -116,10 +117,10 @@ async function Sessions({ searchParams }: { searchParams: PageProps<"/coach/sess
           actions={
             <>
               <TextLink href={`/coach/sessions?view=${view}&month=${addMonths(monthStart, -1).slice(0, 7)}`}>
-                <span aria-hidden="true">← </span>Previous
+                Previous
               </TextLink>
               <TextLink href={`/coach/sessions?view=${view}&month=${addMonths(monthStart, 1).slice(0, 7)}`}>
-                Next<span aria-hidden="true"> →</span>
+                Next
               </TextLink>
             </>
           }
