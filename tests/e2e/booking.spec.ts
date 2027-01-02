@@ -3,7 +3,7 @@ import { expect, test, type APIRequestContext, type Page } from "@playwright/tes
 import { demoAvailability } from "../../src/lib/availability/demo";
 import { formatLongDate, toDateKey } from "../../src/lib/availability/dates";
 import { classAvailability } from "../../src/lib/availability/timetable";
-import { timetable } from "../../src/content/classes";
+import { groupClass, timetable } from "../../src/content/classes";
 import { dayStatus } from "../../src/lib/availability/types";
 
 /**
@@ -286,7 +286,7 @@ test.describe("production configuration", () => {
     await page.locator("#times label").first().click();
 
     // The class is described like Alex's own listing.
-    await expect(page.getByText(new RegExp(`^${timetable.sessions.find((s) => s.start === day.slots[0].time && formatLongDate(day.date).startsWith(s.day))?.name} · `)).first()).toBeVisible();
+    await expect(page.getByText(new RegExp(`^${groupClass.name} · `)).first()).toBeVisible();
     await expect(page.getByText(/1 hr · All levels · with Alex/)).toBeVisible();
     await expect(page.getByText("Pay by bank transfer or cash.")).toHaveCount(0);
     await continueButton(page).click();

@@ -24,9 +24,9 @@ export interface ClassSession {
   start: TimeOfDay;
   /** Leave undefined until the client confirms class length. */
   durationMinutes?: number;
-  /** The class's name and one line about it, as Alex's mockup shows them (2026-10-29). */
+  /** The class's own name. None at the moment (owner, 2027-01-02): the general group class name is used instead. */
   name?: string;
-  /** A short line under the name, e.g. "Full-body strength & conditioning.". */
+  /** A short line about the class, e.g. "Full-body strength & conditioning.". */
   tagline?: string;
   description?: string;
 }

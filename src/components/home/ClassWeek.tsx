@@ -21,7 +21,7 @@ export interface WeekClass {
   /** "18:30" */
   startTime: string;
   durationMinutes: number;
-  /** "HIIT" and its one line, from Alex's mockup; null where not given. */
+  /** The class's own name, tagline and description; null where not given. */
   name: string | null;
   tagline: string | null;
   description: string | null;
@@ -136,9 +136,9 @@ export function ClassWeek({
                   <span className="text-sm font-semibold tracking-[0.16em] uppercase">{c.day.slice(0, 3)}</span>
                   <span className={cn("font-display text-[1.75rem] leading-none tabular-nums", isFull && "text-grey")}>{c.time}</span>
                 </span>
-                {c.name ? (
+                {c.name || c.tagline || c.description ? (
                   <span className="mt-1">
-                    <span className="block font-semibold">{c.name}</span>
+                    {c.name ? <span className="block font-semibold">{c.name}</span> : null}
                     {c.tagline ? <span className="block text-[0.9375rem] font-semibold">{c.tagline}</span> : null}
                     {c.description ? <span className="block text-[0.9375rem]">{c.description}</span> : null}
                   </span>

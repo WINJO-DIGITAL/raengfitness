@@ -13,7 +13,7 @@ export interface PublishedClass extends ClassSlot {
   /** e.g. "Monday 6:30 pm": the value a booking request carries. */
   label: string;
   durationMinutes?: number;
-  /** The class's own name and line from the timetable, e.g. "Single KB". */
+  /** The class's own name (if it has one) and line from the timetable. */
   name?: string;
   tagline?: string;
   description?: string;

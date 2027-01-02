@@ -25,7 +25,8 @@ describe("content approval state", () => {
   it("publishes the timetable confirmed on 2026-10-15", () => {
     expect(timetable.status).toBe("confirmed");
     expect(timetable.sessions.map((s) => `${s.day} ${s.start}`)).toEqual(["Monday 18:30", "Wednesday 18:30", "Saturday 08:30"]);
-    expect(timetable.sessions.map((s) => s.name)).toEqual(["Single KB", "Double KB", "KB Mix"]);
+    // No class names (owner, 2027-01-02).
+    expect(timetable.sessions.every((s) => s.name === undefined)).toBe(true);
     expect(timetable.sessions.every((s) => s.durationMinutes === 60)).toBe(true);
   });
 

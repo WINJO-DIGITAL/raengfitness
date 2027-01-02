@@ -30,14 +30,15 @@ const december2026: ClassDate[] = [
  * Confirmed for publication by the project owner on 2026-10-15; the
  * 60-minute length on 2026-10-17 (Alex's own class listing); Saturday moved to
  * 9:00 am by the owner on 2026-10-22, then to 8:30 am on 2026-11-09 (Alex). See CORE.md.
- * Class names, taglines and descriptions: as shown in Alex's mockup, checked against it 2026-11-09 (Single KB, Double KB, KB Mix).
+ * Classes have no names of their own (owner, 2027-01-02); where one is needed, `groupClass.name` is used.
+ * Taglines and descriptions: as shown in Alex's mockup, checked against it 2026-11-09.
  */
 export const timetable: Timetable = {
   status: "confirmed",
   sessions: [
-    { id: "mon-evening", day: "Monday", start: "18:30", durationMinutes: 60, name: "Single KB", tagline: "Full-body strength & conditioning.", description: "Build strength, develop technique and improve fitness using a single kettlebell. Focus on fundamental movements, strength development and conditioning." },
-    { id: "wed-evening", day: "Wednesday", start: "18:30", durationMinutes: 60, name: "Double KB", tagline: "Strength, power & technique.", description: "Take your training further with two kettlebells. Develop strength, coordination and control through movements such as squats, cleans, presses and carries." },
-    { id: "sat-morning", day: "Saturday", start: "08:30", durationMinutes: 60, name: "KB Mix", tagline: "Strength, movement & conditioning.", description: "A varied full-body session combining single and double kettlebell exercises. Build strength, improve movement and develop overall fitness through a mix of training styles." },
+    { id: "mon-evening", day: "Monday", start: "18:30", durationMinutes: 60, tagline: "Full-body strength & conditioning.", description: "Build strength, develop technique and improve fitness using a single kettlebell. Focus on fundamental movements, strength development and conditioning." },
+    { id: "wed-evening", day: "Wednesday", start: "18:30", durationMinutes: 60, tagline: "Strength, power & technique.", description: "Take your training further with two kettlebells. Develop strength, coordination and control through movements such as squats, cleans, presses and carries." },
+    { id: "sat-morning", day: "Saturday", start: "08:30", durationMinutes: 60, tagline: "Strength, movement & conditioning.", description: "A varied full-body session combining single and double kettlebell exercises. Build strength, improve movement and develop overall fitness through a mix of training styles." },
   ],
   changes: [
     {

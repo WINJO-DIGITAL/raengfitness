@@ -554,7 +554,9 @@ test("homepage: one idea per section, in order, and no testimonial is invented",
   const classes = page.locator("#classes");
   await expect(classes).toContainText("£12 a class");
   await expect(classes).toContainText("places max");
-  for (const name of ["Single KB", "Double KB", "KB Mix"]) await expect(classes).toContainText(name);
+  // No class names (owner, 2027-01-02); each class keeps its line.
+  for (const name of ["Single KB", "Double KB", "KB Mix"]) await expect(classes).not.toContainText(name);
+  await expect(classes).toContainText("Full-body strength & conditioning.");
   await expect(classes.locator("#ct-venue")).toHaveText("1A Dunns Wood Road");
   await expect(classes.getByText("Media House")).toHaveCount(0);
   // Alex's wording, exactly (audit of his chat, 2026-10-29): no "Media House" anywhere (the owner, 2026-10-29: not on the whole website), and the caption has no extra words.
